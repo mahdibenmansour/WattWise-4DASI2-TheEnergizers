@@ -1,35 +1,31 @@
-# MS7 — Energy Marketplace
+# MS7 Energy Marketplace
 
-Standalone Node.js + NestJS + TypeScript starter, owned by Mahdi, on port **8087**.
-This implementation supersedes the earlier FastAPI placeholder for MS7.
-No database, Keycloak, Eureka or other services are required for this starter.
+Spring Boot + Java starter owned by Mahdi, running on port 8087.
+No database, Keycloak or other services are required.
 
-## Setup and run
+## Run locally
 
-Install Node.js 22 or newer with npm, then from the repository root:
+Install JDK 17 or 21 and set JAVA_HOME to its installation folder.
+From Backend/ms7-marketplace-service:
 
-```bash
-cd Backend/ms7-marketplace-service
-npm ci
-npm run build
-npm start
-```
+Windows:
+    .\mvnw.cmd clean package
+    .\mvnw.cmd spring-boot:run
 
-For development with automatic restart, use `npm run start:dev` instead.
-Stop the server with Ctrl+C.
+macOS/Linux:
+    sh mvnw clean package
+    sh mvnw spring-boot:run
 
-## Try the API
+With Maven already installed, you can use mvn instead of the wrapper.
+Alternatively, run the built application:
+    java -jar target/ms7-marketplace-service-0.1.0.jar
 
-- Hello: http://localhost:8087/api/v1/hello
-- Swagger UI: http://localhost:8087/docs
+## Try it
+
+- API: http://localhost:8087/api/v1/hello
+- Swagger: http://localhost:8087/docs
 - OpenAPI JSON: http://localhost:8087/docs-json
 
-In Swagger UI, expand **GET /api/v1/hello**, click **Try it out**, then **Execute**.
-Expect HTTP 200 with:
-
-```json
-{"message":"Hello from Marketplace"}
-```
-
-You can also run `curl http://localhost:8087/api/v1/hello`.
-Marketplace business logic, persistence and platform integrations are future work.
+In Swagger, expand GET /api/v1/hello, click Try it out, then Execute.
+The response is HTTP 200 with {"message":"Hello from Marketplace"}.
+Stop with Ctrl+C. Marketplace business logic and database integration are future work.
