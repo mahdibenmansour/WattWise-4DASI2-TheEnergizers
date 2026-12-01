@@ -47,6 +47,11 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
+        <!-- RabbitMQ: publish OutageIncidentUpdated, consume HouseholdDeleted -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
         <!-- /actuator/health and /actuator/info -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

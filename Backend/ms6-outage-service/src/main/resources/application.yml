@@ -7,6 +7,21 @@ spring:
       uri: ${MONGO_URI:mongodb://localhost:27017/wattwise_outages}
       # Creates the indexes declared with @Indexed / @GeoSpatialIndexed at startup
       auto-index-creation: true
+  # RabbitMQ broker (docker compose service "rabbitmq")
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # A failing message is retried 3 times in total, then rejected without requeue,
+        # so RabbitMQ sends it to the dead-letter queue instead of looping forever.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
 
 server:
   port: 8086

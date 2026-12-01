@@ -7,6 +7,7 @@ import tn.esprit.wattwise.outage.dto.OutageReportRequest;
 import tn.esprit.wattwise.outage.dto.OutageReportResponse;
 import tn.esprit.wattwise.outage.exception.OutageAlreadyRestoredException;
 import tn.esprit.wattwise.outage.exception.OutageReportNotFoundException;
+import tn.esprit.wattwise.outage.messaging.OutageEventPublisher;
 import tn.esprit.wattwise.outage.model.OutageReport;
 import tn.esprit.wattwise.outage.model.OutageStatus;
 import tn.esprit.wattwise.outage.repository.OutageReportRepository;
@@ -22,10 +23,12 @@ import java.util.List;
 public class OutageReportService {
 
     private final OutageReportRepository repository;
+    private final OutageEventPublisher events;
 
-    // Constructor injection: Spring passes the repository in automatically.
-    public OutageReportService(OutageReportRepository repository) {
+    // Constructor injection: Spring passes the dependencies in automatically.
+    public OutageReportService(OutageReportRepository repository, OutageEventPublisher events) {
         this.repository = repository;
+        this.events = events;
     }
 
     /** Creates a new ACTIVE report. */
@@ -37,7 +40,9 @@ public class OutageReportService {
         report.setComment(request.comment());
         report.setStatus(OutageStatus.ACTIVE);
         report.setCreatedAt(Instant.now());
-        return OutageReportResponse.from(repository.save(report));
+        OutageReport saved = repository.save(report);
+        events.outageIncidentUpdated(saved, "CREATED"); // goes to the outbox, sent to RabbitMQ by OutboxRelay
+        return OutageReportResponse.from(saved);
     }
 
     /** Lists all reports, or only those of one household when householdId is given. */
@@ -61,13 +66,16 @@ public class OutageReportService {
             report.setStartedAt(request.startedAt());
         }
         report.setComment(request.comment());
-        return OutageReportResponse.from(repository.save(report));
+        OutageReport saved = repository.save(report);
+        events.outageIncidentUpdated(saved, "UPDATED");
+        return OutageReportResponse.from(saved);
     }
 
     public void delete(String id) {
         // Check first so a missing id gives 404 instead of silently doing nothing
         OutageReport report = getOrThrow(id);
         repository.delete(report);
+        events.outageIncidentUpdated(report, "DELETED");
     }
 
     /** Marks the power as back. Fails with 409 if it was already restored. */
@@ -78,7 +86,9 @@ public class OutageReportService {
         }
         report.setStatus(OutageStatus.RESTORED);
         report.setRestoredAt(Instant.now());
-        return OutageReportResponse.from(repository.save(report));
+        OutageReport saved = repository.save(report);
+        events.outageIncidentUpdated(saved, "RESTORED");
+        return OutageReportResponse.from(saved);
     }
 
     /** Power cuts still in progress, newest first. */

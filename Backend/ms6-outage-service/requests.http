@@ -124,3 +124,81 @@ DELETE {{base}}/reports/{{reportId}}
 
 ### 19. Delete it again -> 404
 DELETE {{base}}/reports/{{reportId}}
+
+
+### ---------- RabbitMQ events (RabbitMQ must be running: docker compose up -d rabbitmq) ----------
+### These call the RabbitMQ management API (port 15672, guest / guest), not the gateway,
+### to play the role of MS1 (not built yet) and to read MS6's events.
+### Order: run 20 and 21 once (the debug queue only receives events sent AFTER it exists),
+### then any of requests 1-18, then 22 to read the events they produced.
+
+@rabbit = http://localhost:15672/api
+@vhost = %2F
+
+### 20. Create a debug queue that receives every OutageIncidentUpdated (run once)
+PUT {{rabbit}}/queues/{{vhost}}/debug.outage-events
+Authorization: Basic guest guest
+Content-Type: application/json
+
+{ "durable": false, "auto_delete": false }
+
+### 21. Bind it to wattwise.events with outage.incident.updated (run once)
+POST {{rabbit}}/bindings/{{vhost}}/e/wattwise.events/q/debug.outage-events
+Authorization: Basic guest guest
+Content-Type: application/json
+
+{ "routing_key": "outage.incident.updated" }
+
+### 22. Read the events MS6 published. "ackmode" removes them from the queue after reading.
+POST {{rabbit}}/queues/{{vhost}}/debug.outage-events/get
+Authorization: Basic guest guest
+Content-Type: application/json
+
+{ "count": 10, "ackmode": "ack_requeue_false", "encoding": "auto" }
+
+### 23. Create a report for household 42 (then 24 anonymises it)
+POST {{base}}/reports
+Content-Type: application/json
+
+{ "householdId": 42, "latitude": 36.4, "longitude": 10.6, "comment": "Household 42 will be deleted" }
+
+### 24. Pretend to be MS1: publish HouseholdDeleted for household 42 -> MS6 anonymises its reports
+### (expect {"routed": true}; then GET /reports shows householdId null on that report)
+POST {{rabbit}}/exchanges/{{vhost}}/wattwise.events/publish
+Authorization: Basic guest guest
+Content-Type: application/json
+
+{
+  "routing_key": "household.deleted",
+  "properties": { "content_type": "application/json", "delivery_mode": 2 },
+  "payload": "{\"eventId\":\"b6a1c2d3-4e5f-4a6b-8c7d-9e0f1a2b3c4d\",\"eventType\":\"HouseholdDeleted\",\"version\":1,\"occurredAt\":\"2026-12-01T10:00:00Z\",\"payload\":{\"householdId\":42}}",
+  "payload_encoding": "string"
+}
+
+### 25. Send exactly the same event again -> MS6 log says "Duplicate HouseholdDeleted ... ignored"
+POST {{rabbit}}/exchanges/{{vhost}}/wattwise.events/publish
+Authorization: Basic guest guest
+Content-Type: application/json
+
+{
+  "routing_key": "household.deleted",
+  "properties": { "content_type": "application/json", "delivery_mode": 2 },
+  "payload": "{\"eventId\":\"b6a1c2d3-4e5f-4a6b-8c7d-9e0f1a2b3c4d\",\"eventType\":\"HouseholdDeleted\",\"version\":1,\"occurredAt\":\"2026-12-01T10:00:00Z\",\"payload\":{\"householdId\":42}}",
+  "payload_encoding": "string"
+}
+
+### 26. Invalid message (no householdId) -> retried 3 times, then moved to ms6.household-deleted.dlq
+POST {{rabbit}}/exchanges/{{vhost}}/wattwise.events/publish
+Authorization: Basic guest guest
+Content-Type: application/json
+
+{
+  "routing_key": "household.deleted",
+  "properties": { "content_type": "application/json" },
+  "payload": "{\"eventId\":\"99999999-9999-9999-9999-999999999999\",\"eventType\":\"HouseholdDeleted\",\"version\":1,\"payload\":{}}",
+  "payload_encoding": "string"
+}
+
+### 27. Check the dead-letter queue (wait ~3 s after 26): "messages" should be 1
+GET {{rabbit}}/queues/{{vhost}}/ms6.household-deleted.dlq
+Authorization: Basic guest guest
