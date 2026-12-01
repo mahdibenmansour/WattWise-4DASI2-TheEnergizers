@@ -2,23 +2,57 @@
 
 GPS outage reports, incident clustering and area reliability metrics.
 
-| Setting | Agreed value |
+| Setting | Value |
 |---|---|
-| Owner | Yasmine |
-| Service name | `ms6-outage-service` |
+| Service name (Eureka) | `ms6-outage-service` |
 | Port | 8086 |
-| Technology | Java 17 / Spring Boot 3.3.x / Maven |
-| Database | MongoDB `outage_db` (exclusive to this service) |
+| Technology | Java 17 / Spring Boot 3.5.6 / Spring Cloud 2025.0.0 / Maven |
+| Database | MongoDB `wattwise_outages`, collection `outage_reports` (exclusive to this service) |
 | Package | `tn.esprit.wattwise.outage` |
+| Gateway route | `/api/v1/outages/**` → `lb://ms6-outage-service` (already in `api-gateway` `RoutesConfig`) |
 
-## Session 4 handoff
+## Code layout
 
-Documentation placeholder only; no application or database configuration is implemented here yet.
+| Package | Role |
+|---|---|
+| `model` | `OutageReport` MongoDB document (2dsphere index on `location`, index on `householdId`) and `OutageStatus` |
+| `dto` | `OutageReportRequest` (Bean Validation) and `OutageReportResponse` |
+| `repository` | `OutageReportRepository` (Spring Data `MongoRepository`) |
+| `service` | `OutageReportService`, all business rules |
+| `controller` | `OutageReportController` (REST API) and `HelloController` |
+| `exception` | Custom exceptions and `GlobalExceptionHandler` returning `ProblemDetail` |
 
-- Create the project and implement `GET /api/v1/hello`.
-- Add Spring Web, Eureka Discovery Client, Config Client, Actuator, the database driver and Spring Data, plus springdoc 2.6.0. Expose Swagger at `/swagger-ui.html`.
-- Register with Eureka (:8761), use Config Server (:8888) where applicable, and configure the assigned database.
-- Document API contracts, events and dependency failure behavior before adding business logic.
-- Verify startup, the hello response, OpenAPI and discovery registration; commit from your own account.
+## Endpoints (base `/api/v1/outages`)
 
-See the [project overview](../../README.md) for the agreed architecture, technologies and team responsibilities.
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| POST | `/reports` | 201 | 400 |
+| GET | `/reports?householdId=` | 200 | 400 (bad id type) |
+| GET | `/reports/{id}` | 200 | 404 |
+| PUT | `/reports/{id}` | 200 | 400, 404 |
+| DELETE | `/reports/{id}` | 204 | 404 |
+| PATCH | `/reports/{id}/restore` | 200 | 404, 409 |
+| GET | `/active` | 200 | |
+
+`householdId` is only an id: household data belongs to MS1. Location is sent as `latitude`/`longitude`
+and stored as a GeoJSON point (x = longitude, y = latitude).
+
+## Run locally
+
+1. MongoDB: `docker compose up -d mongo` (from the repository root)
+2. `Backend/discovery-service`: `.\mvnw spring-boot:run`
+3. `Backend/ms6-outage-service`: `.\mvnw spring-boot:run`
+4. `Backend/api-gateway`: `.\mvnw spring-boot:run`
+
+Check:
+- Eureka dashboard: http://localhost:8761 (shows `MS6-OUTAGE-SERVICE`)
+- Swagger UI: http://localhost:8086/swagger-ui.html
+- Health: http://localhost:8086/actuator/health
+- Through the gateway: http://localhost:8080/api/v1/outages/active
+
+All requests, including error cases, are in [`requests.http`](requests.http).
+
+## Not yet implemented
+
+Config Server client, Keycloak, RabbitMQ events (`OutageIncidentUpdated`, consuming `HouseholdDeleted`) and
+incident clustering by radius are planned for later sessions.

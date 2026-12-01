@@ -1,0 +1,32 @@
+spring:
+  application:
+    # Name registered in Eureka. The gateway route uses lb://ms6-outage-service
+    name: ms6-outage-service
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/wattwise_outages}
+      # Creates the indexes declared with @Indexed / @GeoSpatialIndexed at startup
+      auto-index-creation: true
+
+server:
+  port: 8086
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html

@@ -1,0 +1,126 @@
+### MS6 Power Cut Reporting - every request goes THROUGH THE GATEWAY (port 8080).
+### Start order: MongoDB -> discovery-service (8761) -> ms6-outage-service (8086) -> api-gateway (8080).
+### Run the requests from top to bottom: the first POST saves the new id in {{reportId}}.
+### (If your editor does not run the "> {% ... %}" scripts, copy the id from the POST response into reportId below.)
+
+@gateway = http://localhost:8080
+@base = {{gateway}}/api/v1/outages
+
+### 0. Session 4 check route: /ms6/** is forwarded to MS6 without the prefix
+GET {{gateway}}/ms6/api/v1/hello
+
+### 1. Create a report (201 Created) - Tunis centre
+POST {{base}}/reports
+Content-Type: application/json
+
+{
+  "householdId": 1,
+  "latitude": 36.8065,
+  "longitude": 10.1815,
+  "startedAt": "2026-12-01T08:30:00Z",
+  "comment": "No power in the whole building"
+}
+
+> {% client.global.set("reportId", response.body.id); %}
+
+### 2. Create a second report without startedAt (201, startedAt = now) - Sfax
+POST {{base}}/reports
+Content-Type: application/json
+
+{
+  "householdId": 2,
+  "latitude": 34.7406,
+  "longitude": 10.7603
+}
+
+### 3. List all reports (200)
+GET {{base}}/reports
+
+### 4. List one household's reports (200)
+GET {{base}}/reports?householdId=1
+
+### 5. Get one report by id (200)
+GET {{base}}/reports/{{reportId}}
+
+### 6. Update the report (200)
+PUT {{base}}/reports/{{reportId}}
+Content-Type: application/json
+
+{
+  "householdId": 1,
+  "latitude": 36.8070,
+  "longitude": 10.1820,
+  "comment": "Whole street is affected"
+}
+
+### 7. Active power cuts, newest first (200)
+GET {{base}}/active
+
+### 8. Mark power as restored (200, status = RESTORED)
+PATCH {{base}}/reports/{{reportId}}/restore
+
+### 9. Restore again -> 409 Conflict (already restored)
+PATCH {{base}}/reports/{{reportId}}/restore
+
+
+### ---------- Error cases ----------
+
+### 10. 400 - missing householdId, latitude out of range, comment too long
+POST {{base}}/reports
+Content-Type: application/json
+
+{
+  "latitude": 120,
+  "longitude": 10.18,
+  "comment": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+
+### 11. 400 - startedAt in the future
+POST {{base}}/reports
+Content-Type: application/json
+
+{
+  "householdId": 1,
+  "latitude": 36.8065,
+  "longitude": 10.1815,
+  "startedAt": "2099-01-01T00:00:00Z"
+}
+
+### 12. 400 - malformed JSON
+POST {{base}}/reports
+Content-Type: application/json
+
+{ "householdId": 1, "latitude": }
+
+### 13. 400 - householdId is not a number
+GET {{base}}/reports?householdId=abc
+
+### 14. 400 - invalid PUT body (missing latitude/longitude)
+PUT {{base}}/reports/{{reportId}}
+Content-Type: application/json
+
+{
+  "householdId": 1
+}
+
+### 15. 404 - unknown id (GET)
+GET {{base}}/reports/000000000000000000000000
+
+### 16. 404 - unknown id (PUT)
+PUT {{base}}/reports/000000000000000000000000
+Content-Type: application/json
+
+{
+  "householdId": 1,
+  "latitude": 36.8065,
+  "longitude": 10.1815
+}
+
+### 17. 404 - unknown id (PATCH restore)
+PATCH {{base}}/reports/000000000000000000000000/restore
+
+### 18. Delete the report (204 No Content)
+DELETE {{base}}/reports/{{reportId}}
+
+### 19. Delete it again -> 404
+DELETE {{base}}/reports/{{reportId}}
