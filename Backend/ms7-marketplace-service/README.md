@@ -1,31 +1,193 @@
-# MS7 Energy Marketplace
+# MS7 Energy Marketplace — v1
 
-Spring Boot + Java starter owned by Mahdi, running on port 8087.
-No database, Keycloak or other services are required.
+Mahdi's Spring Boot service for finding electricians and companies, contacting them,
+and reviewing their work. Java 17+, PostgreSQL, Flyway migrations, port **8087**.
 
-## Run locally
+## Start on your laptop
 
-Install JDK 17 or 21 and set JAVA_HOME to its installation folder.
-From Backend/ms7-marketplace-service:
+Install JDK 17 or 21 and set JAVA_HOME. Maven wrapper scripts are included.
+From the repository root, open a terminal:
 
-Windows:
-    .\mvnw.cmd clean package
-    .\mvnw.cmd spring-boot:run
+```powershell
+cd Backend/ms7-marketplace-service
+```
 
-macOS/Linux:
-    sh mvnw clean package
-    sh mvnw spring-boot:run
+Start PostgreSQL using **one** option:
 
-With Maven already installed, you can use mvn instead of the wrapper.
-Alternatively, run the built application:
-    java -jar target/ms7-marketplace-service-0.1.0.jar
+- From this service folder, with Docker installed: `docker compose up -d --wait`.
+  This starts only MS7's database on port 5432, with a persistent volume.
+- If the team's PostgreSQL is running, use its existing `marketplace_db` database.
+- With local PostgreSQL, create `marketplace_db` and configure the connection below.
 
-## Try it
+Connection environment variables:
 
-- API: http://localhost:8087/api/v1/hello
+| Variable | Local default |
+|---|---|
+| DB_URL | jdbc:postgresql://localhost:5432/marketplace_db |
+| DB_USER | wattwise |
+| DB_PASSWORD | wattwise |
+
+Flyway creates tables automatically, but the database must already exist.
+These defaults are development credentials. Do not start two databases on port 5432.
+Then run in PowerShell:
+
+```powershell
+.\mvnw.cmd clean verify
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+On macOS/Linux, replace `.\mvnw.cmd` with `sh mvnw`.
+Alternatively, after building:
+
+```powershell
+java -jar target/ms7-marketplace-service-1.0.0.jar --spring.profiles.active=local
+```
+
+Local mode binds to 127.0.0.1 and needs no Keycloak, gateway or discovery server.
+Ctrl+C stops the application. Database data survives restarts. `docker compose down`
+keeps the data volume; adding `-v` deletes it.
+
+## Swagger and demo accounts
+
 - Swagger: http://localhost:8087/docs
 - OpenAPI JSON: http://localhost:8087/docs-json
+- Hello: http://localhost:8087/api/v1/hello returns `{"message":"Hello from Marketplace"}`.
 
-In Swagger, expand GET /api/v1/hello, click Try it out, then Execute.
-The response is HTTP 200 with {"message":"Hello from Marketplace"}.
-Stop with Ctrl+C. Marketplace business logic and database integration are future work.
+In local mode click **Authorize** in Swagger. Accounts:
+
+| Username | Role | Use |
+|---|---|---|
+| admin | ADMIN | Categories and verification |
+| professional | USER | Create profiles and reply |
+| customer | USER | Browse, swipe, message and review |
+| customer2 | USER | Test privacy between users |
+
+All local passwords are `demo12345`; override with LOCAL_DEMO_PASSWORD.
+Logout in Swagger before authorizing as another account. Only hello and documentation
+are public. Business endpoints require authentication. These accounts only exist
+with the explicit `local` profile.
+
+## First full flow
+
+1. As admin, POST `/api/v1/categories` with
+   `{"name":"Electrical repairs","description":"Home wiring and repairs"}`. Save categoryId.
+2. As professional, POST `/api/v1/profiles` with the actual category ID:
+
+```json
+{
+  "name": "Tunis Electrician",
+  "type": "ELECTRICIAN",
+  "description": "Electrical repairs and solar wiring",
+  "phone": "+216 20123456",
+  "city": "Tunis",
+  "governorate": "Tunis",
+  "latitude": 36.8,
+  "longitude": 10.18,
+  "serviceRadiusKm": 25,
+  "categoryIds": [1]
+}
+```
+
+3. Optionally POST `/api/v1/profiles/{id}/photos` with
+   `{"imageUrl":"https://example.com/work.jpg","position":0}`.
+4. As admin, POST `/api/v1/admin/profiles/{id}/verifications` with
+   `{"decision":"APPROVED","reason":"Documents checked"}`.
+5. As customer, GET `/api/v1/profiles`, then POST `/api/v1/swipes` with
+   `{"profileId":1,"direction":"RIGHT"}` (use the actual ID). Save conversation.conversationId.
+6. POST `/api/v1/conversations/{id}/messages` with `{"content":"Can you repair my wiring?"}`.
+   As professional, reply and mark the customer's message read with
+   PATCH `/api/v1/conversations/{id}/messages/{messageId}/read`.
+7. As customer, POST `/api/v1/conversations/{id}/reviews` with
+   `{"rating":5,"comment":"Great service"}`. GET `/api/v1/profiles/{id}/reputation`.
+
+For an automatic demo, with Python 3 and the local API running:
+
+```powershell
+python scripts/demo.py
+```
+
+Each run creates a fresh category, profile, conversation, messages and review,
+leaving them in the database for inspection in Swagger.
+
+## API overview
+
+All paths start with `/api/v1`. Lists return `items`, `page`, `size`.
+Pages start at 0, default size is 20, maximum size is 100.
+
+| Path | Operations |
+|---|---|
+| /categories | GET list; POST create (admin) |
+| /categories/{id} | PUT edit; DELETE unused category (admin) |
+| /profiles | GET discovery; POST create own profile |
+| /profiles/mine | GET your profiles, including pending and archived |
+| /profiles/{id} | GET details/photos/categories/reputation; PUT edit; DELETE archive |
+| /profiles/{id}/photos | POST photo URL and position (0–19) |
+| /profiles/{id}/photos/{photoId} | DELETE photo |
+| /profiles/{id}/verification-history | GET decisions (owner/admin) |
+| /admin/profiles?status=PENDING | GET moderation queue (admin) |
+| /admin/profiles/{id}/verifications | POST decision and reason (admin) |
+| /swipes | POST LEFT/RIGHT; GET your history |
+| /conversations | GET your conversations |
+| /conversations/{id} | GET conversation |
+| /conversations/{id}/status | PATCH ACTIVE/CLOSED/BLOCKED |
+| /conversations/{id}/messages | GET chronological messages; POST message |
+| /conversations/{id}/messages/{messageId}/read | PATCH recipient read receipt |
+| /conversations/{id}/reviews | POST customer review |
+| /reviews/{id} | PUT or DELETE own review |
+| /profiles/{id}/reviews | GET reviews |
+| /profiles/{id}/reputation | GET reviewCount and averageRating |
+
+Discovery filters: q (name/description), city, governorate, categoryId,
+type (ELECTRICIAN or COMPANY). Example:
+`/api/v1/profiles?city=Tunis&categoryId=1&type=ELECTRICIAN&page=0&size=10`.
+
+## Business rules
+
+- New profiles are PENDING. Discovery shows approved, unarchived profiles only.
+  Owners/admins can view other statuses. Editing profile details or photos requires
+  approval again; editing cannot remove a suspension.
+- Owners alone edit profiles. Admins cannot verify their own profiles. Every admin
+  decision records identity, reason and time. Decisions: APPROVED, REJECTED, SUSPENDED.
+- LEFT records a skip. RIGHT creates or reopens one conversation per customer/profile.
+  Concurrent/repeated right swipes reuse it. Self-swiping is rejected.
+- Either participant can close/block a conversation. Only the blocker can unblock it.
+  Swiping cannot bypass a block. Sending requires ACTIVE status and an approved,
+  unarchived professional profile.
+- Only participants can read conversations, even after profile archival. Admins do
+  not get access to private messages. Only recipients mark messages read, idempotently.
+- Reviews belong to the conversation customer, one per conversation, rating 1–5.
+  Reviewers can edit/delete their own reviews. No booking/payment record exists yet,
+  so reviews do not claim to verify completed paid work.
+- Archiving retains messages/reviews. Referenced categories cannot be deleted.
+  Foreign keys, unique constraints, transactions and row locks protect consistency.
+- User identity comes from authentication, never request bodies. Invalid input: 400;
+  unauthenticated: 401; forbidden: 403; missing record: 404; conflict: 409.
+
+## Keycloak mode
+
+Without `local`, the API validates JWT bearer tokens. Set KEYCLOAK_ISSUER_URI
+(default http://localhost:8180/realms/wattwise) and actual database credentials.
+User identity is JWT sub; admins need the exact Keycloak realm role ADMIN.
+Signature, expiry and issuer are checked. Demo Basic accounts are not accepted.
+Use HTTPS at the deployment ingress; local mode is only for local demonstrations.
+
+A Dockerfile builds with Java 21: `docker build -t ms7-marketplace-service .`.
+Pass database and issuer environment variables when running the image; their
+addresses must be reachable inside the container. Root Compose and MS1–MS6 are unchanged.
+
+## Tests and code
+
+`.\mvnw.cmd clean verify` starts temporary real PostgreSQL databases and HTTP servers;
+no Docker or existing database is needed for tests. The first run downloads test
+binaries. Windows may need the Visual C++ 2013 runtime; Linux tests must run non-root.
+Tests cover the customer journey, permissions, validation, moderation, pagination,
+blocking, concurrent swipes/reviews, Swagger and signed JWTs (including wrong issuer,
+expiry and signature). JWT tests use a local OIDC/JWKS fixture, not live Keycloak.
+
+Controllers expose REST routes, services enforce business rules, MarketplaceRepository
+runs parameterized Spring JDBC SQL, ApiModels holds validated request/response records.
+Schema migrations live in src/main/resources/db/migration.
+
+V1 scope: REST and PostgreSQL. Photos are URLs, not uploads. Messaging uses REST,
+not WebSockets. Distance ranking, notifications, Eureka/Config registration and
+RabbitMQ remain future work. This service does not include a frontend.
