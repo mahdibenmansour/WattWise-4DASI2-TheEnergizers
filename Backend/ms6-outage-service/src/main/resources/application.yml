@@ -33,12 +33,25 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true
+    # Extra info published in Eureka. Prometheus reads it to know that this
+    # instance has metrics and where (see monitoring/prometheus/prometheus.yml).
+    metadata-map:
+      prometheus-scrape: "true"
+      prometheus-path: /actuator/prometheus
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    # Every metric gets the label application="ms6-outage-service" (used by the Grafana dashboard)
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      # Latency buckets for HTTP requests, so Grafana can show the 95th percentile
+      percentiles-histogram:
+        http.server.requests: true
 
 springdoc:
   api-docs:

@@ -78,6 +78,13 @@ Publishing the same message twice shows the duplicate being ignored in the MS6 l
 events, create a queue (e.g. `debug.outage-events`), bind it to `wattwise.events` with
 `outage.incident.updated`, call the API, then use Get messages on that queue.
 
+## Metrics (Prometheus / Grafana)
+
+`/actuator/prometheus` exposes Spring Boot's metrics plus two business metrics from `metrics/OutageMetrics`:
+`outage_reports_active` (gauge) and `outage_reports_changes_total{action}` (counter).
+MS6 announces `prometheus-scrape: "true"` in its Eureka metadata, so Prometheus finds it through Eureka.
+See [monitoring/README.md](../../monitoring/README.md) for the Grafana dashboard.
+
 ## Run locally
 
 1. MongoDB and RabbitMQ: `docker compose up -d mongo rabbitmq` (from the repository root)

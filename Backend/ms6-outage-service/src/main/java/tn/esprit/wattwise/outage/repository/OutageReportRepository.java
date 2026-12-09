@@ -18,4 +18,7 @@ public interface OutageReportRepository extends MongoRepository<OutageReport, St
 
     /** All reports with a given status, newest first (used for GET /active). */
     List<OutageReport> findByStatusOrderByStartedAtDesc(OutageStatus status);
+
+    /** Number of reports with a given status (used by the outage_reports_active metric). */
+    long countByStatus(OutageStatus status);
 }
