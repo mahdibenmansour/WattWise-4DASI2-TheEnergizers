@@ -33,6 +33,9 @@ eureka:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true
+    # The link on this instance in the Eureka dashboard opens Swagger UI
+    # (default would be /actuator/info).
+    status-page-url-path: /swagger-ui.html
     # Extra info published in Eureka. Prometheus reads it to know that this
     # instance has metrics and where (see monitoring/prometheus/prometheus.yml).
     metadata-map:
