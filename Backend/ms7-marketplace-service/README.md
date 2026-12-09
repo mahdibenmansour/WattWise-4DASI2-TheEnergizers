@@ -44,8 +44,51 @@ java -jar target/ms7-marketplace-service-1.0.0.jar --spring.profiles.active=loca
 ```
 
 Local mode binds to 127.0.0.1 and needs no Keycloak, gateway or discovery server.
+Eureka registration is opt-in through the additional `eureka` profile (see below).
 Ctrl+C stops the application. Database data survives restarts. `docker compose down`
 keeps the data volume; adding `-v` deletes it.
+
+## Register MS7 with Eureka
+
+Spring Cloud 2025.0.0 matches the existing discovery server and Spring Boot 3.5.6.
+The `eureka` profile enables registration and registry fetching. Without it, MS7
+and the existing tests remain standalone and do not contact Eureka.
+
+Start the existing registry in a separate terminal, from the repository root:
+
+```powershell
+cd Backend/discovery-service
+.\mvnw.cmd spring-boot:run
+```
+
+Keep PostgreSQL running. Stop any old MS7 process on 8087, then in a second terminal:
+
+```powershell
+cd Backend/ms7-marketplace-service
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local,eureka"
+```
+
+In Git Bash use `./mvnw.cmd` instead of `.\mvnw.cmd`.
+Open http://localhost:8761 and wait for `MS7-MARKETPLACE-SERVICE` to appear as UP.
+The registry API is http://localhost:8761/eureka/apps/MS7-MARKETPLACE-SERVICE;
+MS7's hello and Swagger remain on http://localhost:8087/api/v1/hello and /docs.
+Gracefully stopping MS7 deregisters it; abrupt termination may leave a stale entry
+until Eureka's lease handling removes it. UP indicates registration, not a full
+database health check; the advertised hello link is only a basic HTTP check.
+
+Configuration:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| EUREKA_URL | http://localhost:8761/eureka/ | Registry URL reachable from MS7 |
+| EUREKA_INSTANCE_HOSTNAME | localhost | MS7 address reachable by discovery clients |
+
+For container deployments use `SPRING_PROFILES_ACTIVE=eureka` with JWT settings,
+`EUREKA_URL=http://discovery-service:8761/eureka/` and a reachable MS7 hostname,
+such as its Compose service name. Do not use the loopback-bound local profile for
+cross-container traffic. Root Compose does not yet start MS7. Gateway route
+alignment remains separate: registration alone does not fix its
+`/api/v1/marketplace/**` route versus the current `/api/v1/profiles` etc. endpoints.
 
 ## Swagger and demo accounts
 
@@ -189,5 +232,5 @@ runs parameterized Spring JDBC SQL, ApiModels holds validated request/response r
 Schema migrations live in src/main/resources/db/migration.
 
 V1 scope: REST and PostgreSQL. Photos are URLs, not uploads. Messaging uses REST,
-not WebSockets. Distance ranking, notifications, Eureka/Config registration and
+not WebSockets. Distance ranking, notifications, Config Server integration and
 RabbitMQ remain future work. This service does not include a frontend.
