@@ -1,0 +1,37 @@
+# WattWise TN - monitoring (Prometheus + Grafana)
+#
+#   cd monitoring
+#   docker compose up -d
+#
+#   Prometheus: http://localhost:9090   (Status > Targets shows what it scrapes)
+#   Grafana:    http://localhost:3000   (admin / admin) > Dashboards > WattWise > MS6 Outage Service
+#
+# Prometheus asks Eureka (port 8761 on your PC) which services exist, then reads
+# /actuator/prometheus on each one that announces metrics in its Eureka metadata.
+
+name: wattwise-monitoring
+
+services:
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      # Lets the container reach Eureka and the services running on your PC
+      - "host.docker.internal:host-gateway"
+    mem_limit: 384m
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      # Datasource and dashboard are created automatically at startup ("provisioning")
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+    mem_limit: 384m
