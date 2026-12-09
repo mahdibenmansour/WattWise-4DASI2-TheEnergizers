@@ -6,14 +6,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/v1")
 @Tag(name = "Hello")
 public class HelloController {
 
-    @Operation(summary = "Returns a hello message from MS5")
+    @Operation(summary = "Checks that MS5 is running")
     @GetMapping("/hello")
-    public String hello() {
-        return "Hello from MS5";
+    public Map<String, String> hello() {
+        return Map.of("service", "ms5-optimization-service", "status", "UP");
     }
 }
