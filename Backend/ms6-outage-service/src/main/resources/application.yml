@@ -29,6 +29,9 @@ server:
 eureka:
   client:
     enabled: ${EUREKA_ENABLED:true}
+    # Send the /actuator/health status to Eureka (MS6 goes DOWN if MongoDB or RabbitMQ fails)
+    healthcheck:
+      enabled: true
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:
@@ -46,7 +49,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      # Show each component (mongo, rabbit, diskSpace...) in /actuator/health
+      show-details: always
+  # Publish the info.* properties below in /actuator/info
+  info:
+    env:
+      enabled: true
   metrics:
     # Every metric gets the label application="ms6-outage-service" (used by the Grafana dashboard)
     tags:
@@ -55,6 +66,14 @@ management:
       # Latency buckets for HTTP requests, so Grafana can show the 95th percentile
       percentiles-histogram:
         http.server.requests: true
+
+# Shown by /actuator/info
+info:
+  app:
+    name: ms6-outage-service
+    version: 1.0.0
+    description: Power outage reporting and alerts microservice
+    team: TheEnergizers
 
 springdoc:
   api-docs:
