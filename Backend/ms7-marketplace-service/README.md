@@ -73,8 +73,7 @@ Open http://localhost:8761 and wait for `MS7-MARKETPLACE-SERVICE` to appear as U
 The registry API is http://localhost:8761/eureka/apps/MS7-MARKETPLACE-SERVICE;
 MS7's hello and Swagger remain on http://localhost:8087/api/v1/hello and /docs.
 Gracefully stopping MS7 deregisters it; abrupt termination may leave a stale entry
-until Eureka's lease handling removes it. UP indicates registration, not a full
-database health check; the advertised hello link is only a basic HTTP check.
+until Eureka's lease handling removes it. Actuator health, including PostgreSQL, is propagated to Eureka.
 
 Configuration:
 
@@ -89,6 +88,30 @@ such as its Compose service name. Do not use the loopback-bound local profile fo
 cross-container traffic. Root Compose does not yet start MS7. Gateway route
 alignment remains separate: registration alone does not fix its
 `/api/v1/marketplace/**` route versus the current `/api/v1/profiles` etc. endpoints.
+
+## Team hotspot shortcut
+
+For the current team hotspot, start MS7 with `local,team` (keep this order):
+
+```bash
+./mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local,team
+```
+
+PowerShell: use `.\mvnw.cmd` instead. In IntelliJ set Active profiles to
+`local,team`, remove old network program arguments, then use Run normally.
+Stop any existing MS7 process on 8087 first and keep PostgreSQL running.
+
+The team profile binds to all network interfaces, registers with
+`http://172.20.10.2:8761/eureka/`, and advertises `172.20.10.8` as both hostname
+and IP. These are hotspot-specific defaults, not automatic address detection.
+Override `EUREKA_URL` and `MS7_HOST_IP` when addresses change; existing environment
+variables or command-line arguments override the file's defaults. No Avast/Maven
+trust-store override is required unless your machine actually has a certificate error.
+
+This is a trusted-LAN demo using local Basic accounts, not a production deployment.
+Allow inbound TCP 8087 on the Private network. Plain `local` stays loopback-only
+and does not register with Eureka. The separate `eureka` profile remains available
+for other registry configurations; do not combine it with `team`.
 
 ## Swagger and demo accounts
 
@@ -234,3 +257,38 @@ Schema migrations live in src/main/resources/db/migration.
 V1 scope: REST and PostgreSQL. Photos are URLs, not uploads. Messaging uses REST,
 not WebSockets. Distance ranking, notifications, Config Server integration and
 RabbitMQ remain future work. This service does not include a frontend.
+
+## Actuator and Prometheus
+
+Start as before: `./mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=local,team`.
+Use `local,eureka` for another registry, or `local` for standalone mode.
+
+| Endpoint on port 8087 | Access | Result |
+|---|---|---|
+| /actuator/health | Public | Aggregate health with PostgreSQL and disk details; HTTP 503 when DOWN |
+| /actuator/info | Public | Application name, version, description and team |
+| /actuator/prometheus | Public | Prometheus scrape text with application tag |
+| /actuator/metrics | Authenticated | Available metric names; append /jvm.memory.used for an example |
+
+For local metrics use HTTP Basic with one of the demo accounts; outside local mode
+use a valid JWT. Only health, info, metrics and prometheus are exposed; env,
+heapdump and shutdown are not exposed. Public health details and scrape access
+follow the workshop guide and should be reviewed before internet deployment.
+
+Both eureka and team profiles publish the Actuator health/info URLs and metadata
+`prometheus-scrape=true`, `prometheus-path=/actuator/prometheus`. The Eureka client
+propagates aggregate health, including PostgreSQL failure, rather than treating
+the hello response as health. A DB failure after startup becomes DOWN on the next
+health/registration update; allow for connection timeout, heartbeat and registry
+cache delays (it is not an exact 30-second guarantee). Restoring the database
+allows health to recover. A DB unavailable at initial startup can prevent Flyway
+and the application from starting at all.
+
+Prometheus must still be configured to scrape this instance; Eureka metadata alone
+does not create a scrape job. For a static target use your current reachable
+Wi-Fi IP and port 8087, with metrics_path `/actuator/prometheus`. Grafana reads
+the Prometheus data source, not MS7 directly. This change does not deploy either tool.
+
+`MonitoringIntegrationTest` verifies public health/info/scrape, protected metrics,
+and DB-failure HTTP status plus the Eureka health-check handler using disposable
+PostgreSQL. It does not stop your working marketplace database.

@@ -26,7 +26,8 @@ public class SecurityConfig {
         return http.csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a.requestMatchers("/docs", "/docs/**", "/docs-json", "/docs-json/**",
-                "/swagger-ui/**", "/api/v1/hello", "/error").permitAll().anyRequest().authenticated());
+                "/swagger-ui/**", "/api/v1/hello", "/error",
+                "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus").permitAll().anyRequest().authenticated());
     }
     @Bean @Profile("local")
     SecurityFilterChain localSecurity(HttpSecurity http) throws Exception {
