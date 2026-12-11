@@ -8,6 +8,7 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -17,8 +18,10 @@ import java.time.Instant;
 /**
  * Every 2 seconds, sends the events waiting in the outbox to the wattwise.events exchange,
  * then marks them as published. If RabbitMQ is down, it stops and tries again next time.
+ * Not created when wattwise.messaging.enabled=false: events then wait in the outbox.
  */
 @Component
+@ConditionalOnProperty(name = "wattwise.messaging.enabled", havingValue = "true", matchIfMissing = true)
 public class OutboxRelay {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);

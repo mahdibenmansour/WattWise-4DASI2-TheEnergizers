@@ -15,6 +15,8 @@ spring:
     password: ${RABBITMQ_PASSWORD:guest}
     listener:
       simple:
+        # Off when messaging is disabled: no connection attempt to RabbitMQ
+        auto-startup: ${wattwise.messaging.enabled}
         # A failing message is retried 3 times in total, then rejected without requeue,
         # so RabbitMQ sends it to the dead-letter queue instead of looping forever.
         default-requeue-rejected: false
@@ -22,6 +24,12 @@ spring:
           enabled: true
           max-attempts: 3
           initial-interval: 1s
+
+# On/off switch for RabbitMQ. MESSAGING_ENABLED=false runs MS6 without RabbitMQ:
+# no listener, no outbox relay (events wait in the outbox), rabbit left out of health.
+wattwise:
+  messaging:
+    enabled: ${MESSAGING_ENABLED:true}
 
 server:
   port: 8086
@@ -46,6 +54,9 @@ eureka:
       prometheus-path: /actuator/prometheus
 
 management:
+  health:
+    rabbit:
+      enabled: ${wattwise.messaging.enabled}
   endpoints:
     web:
       exposure:
