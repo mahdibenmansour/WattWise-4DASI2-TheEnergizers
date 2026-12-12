@@ -1,0 +1,93 @@
+spring:
+  application:
+    # Name registered in Eureka. The gateway route uses lb://ms6-outage-service
+    name: ms6-outage-service
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/wattwise_outages}
+      # Creates the indexes declared with @Indexed / @GeoSpatialIndexed at startup
+      auto-index-creation: true
+  # RabbitMQ broker (docker compose service "rabbitmq")
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: 5672
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # Off when messaging is disabled: no connection attempt to RabbitMQ
+        auto-startup: ${wattwise.messaging.enabled}
+        # A failing message is retried 3 times in total, then rejected without requeue,
+        # so RabbitMQ sends it to the dead-letter queue instead of looping forever.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+
+# On/off switch for RabbitMQ. MESSAGING_ENABLED=false runs MS6 without RabbitMQ:
+# no listener, no outbox relay (events wait in the outbox), rabbit left out of health.
+wattwise:
+  messaging:
+    enabled: ${MESSAGING_ENABLED:true}
+
+server:
+  port: 8086
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    # Send the /actuator/health status to Eureka (MS6 goes DOWN if MongoDB or RabbitMQ fails)
+    healthcheck:
+      enabled: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+    # The link on this instance in the Eureka dashboard opens Swagger UI
+    # (default would be /actuator/info).
+    status-page-url-path: /swagger-ui.html
+    # Extra info published in Eureka. Prometheus reads it to know that this
+    # instance has metrics and where (see monitoring/prometheus/prometheus.yml).
+    metadata-map:
+      prometheus-scrape: "true"
+      prometheus-path: /actuator/prometheus
+
+management:
+  health:
+    rabbit:
+      enabled: ${wattwise.messaging.enabled}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      # Show each component (mongo, rabbit, diskSpace...) in /actuator/health
+      show-details: always
+  # Publish the info.* properties below in /actuator/info
+  info:
+    env:
+      enabled: true
+  metrics:
+    # Every metric gets the label application="ms6-outage-service" (used by the Grafana dashboard)
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      # Latency buckets for HTTP requests, so Grafana can show the 95th percentile
+      percentiles-histogram:
+        http.server.requests: true
+
+# Shown by /actuator/info
+info:
+  app:
+    name: ms6-outage-service
+    version: 1.0.0
+    description: Power outage reporting and alerts microservice
+    team: TheEnergizers
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html

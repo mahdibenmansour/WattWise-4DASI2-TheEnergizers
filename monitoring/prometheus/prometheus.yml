@@ -1,0 +1,33 @@
+# Prometheus configuration.
+# Instead of a fixed list of addresses, Prometheus uses EUREKA service discovery:
+# every 30 s it asks Eureka for the registered instances, so a new service (or a
+# second MS6 instance) is picked up automatically, and a stopped one disappears.
+
+global:
+  scrape_interval: 15s      # read the metrics every 15 seconds
+
+scrape_configs:
+
+  - job_name: eureka-services
+    eureka_sd_configs:
+      - server: http://host.docker.internal:8761/eureka
+        refresh_interval: 30s
+    relabel_configs:
+      # 1. Only keep instances that announce metrics in their Eureka metadata
+      #    (MS6: eureka.instance.metadata-map.prometheus-scrape: "true")
+      - source_labels: [__meta_eureka_app_instance_metadata_prometheus_scrape]
+        regex: "true"
+        action: keep
+      # 2. Read the metrics path from the metadata (MS6: /actuator/prometheus)
+      - source_labels: [__meta_eureka_app_instance_metadata_prometheus_path]
+        regex: (.+)
+        target_label: __metrics_path__
+      # 3. Keep the Eureka application name as a label, e.g. eureka_app="ms6-outage-service"
+      - source_labels: [__meta_eureka_app_name]
+        target_label: eureka_app
+        action: lowercase
+
+  # Prometheus' own metrics (includes how many instances Eureka discovery found)
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
