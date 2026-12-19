@@ -17,16 +17,42 @@ server:
 eureka:
   client:
     enabled: ${EUREKA_ENABLED:true}
+    # Send the /actuator/health status to Eureka (the instance goes DOWN if a component fails)
+    healthcheck:
+      enabled: true
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
   instance:
     prefer-ip-address: true
+    # The link on the Eureka dashboard opens Swagger
+    status-page-url-path: /swagger-ui.html
+    # Tells Prometheus (Eureka service discovery) that this instance has metrics, and where
+    metadata-map:
+      prometheus-scrape: "true"
+      prometheus-path: /actuator/prometheus
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  # Publish the info.* properties in /actuator/info
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+info:
+  app:
+    name: ms4-challenge-service
+    version: 1.0.0
+    description: Energy-saving challenges and rewards microservice
+    team: TheEnergizers
 
 springdoc:
   api-docs:
