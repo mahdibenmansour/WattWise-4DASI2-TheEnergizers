@@ -55,12 +55,15 @@ public class TariffService {
         plan.setTaxRate(request.taxRate());
         plan.setEffectiveFrom(request.effectiveFrom());
         plan.setEffectiveTo(request.effectiveTo());
+        if (request.pricingMode() != null) plan.setPricingMode(request.pricingMode());
         for (TariffPlanRequest.Tier t : request.tiers()) {
             TariffTier tier = new TariffTier();
             tier.setTierOrder(plan.getTiers().size() + 1);
             tier.setMinKWh(t.minKWh());
             tier.setMaxKWh(t.maxKWh());
             tier.setPricePerKWh(t.pricePerKWh());
+            tier.setEnergyTaxRate(t.energyTaxRate());
+            tier.setSurchargePerKWh(t.surchargePerKWh());
             plan.getTiers().add(tier);
         }
         return TariffPlanResponse.from(plans.save(plan));

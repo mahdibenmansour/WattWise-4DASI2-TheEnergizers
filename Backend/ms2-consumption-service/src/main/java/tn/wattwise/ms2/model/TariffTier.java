@@ -29,6 +29,14 @@ public class TariffTier {
     @Column(nullable = false, precision = 10, scale = 4)
     private BigDecimal pricePerKWh;
 
+    /** VAT on the energy of this tier, as a fraction. Null = the plan's taxRate. */
+    @Column(precision = 6, scale = 4)
+    private BigDecimal energyTaxRate;
+
+    /** Taxes per kWh (municipal surtax, energy transition fund) in TND. Null = none. */
+    @Column(precision = 10, scale = 4)
+    private BigDecimal surchargePerKWh;
+
     /** Part of the given consumption that falls inside this tier. */
     public BigDecimal kWhInTier(BigDecimal consumedKWh) {
         BigDecimal top = maxKWh == null ? consumedKWh : consumedKWh.min(maxKWh);

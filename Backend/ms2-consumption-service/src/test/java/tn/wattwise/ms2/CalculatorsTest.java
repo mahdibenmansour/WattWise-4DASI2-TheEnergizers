@@ -1,6 +1,10 @@
 package tn.wattwise.ms2;
 
 import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import tn.wattwise.ms2.config.OfficialTariff;
 import tn.wattwise.ms2.model.TariffPlan;
 import tn.wattwise.ms2.model.TariffTier;
 import tn.wattwise.ms2.service.BillCalculator;
@@ -53,6 +57,28 @@ class CalculatorsTest {
         assertThat(bill.energyCost()).isEqualByComparingTo("67.5");
         assertThat(bill.taxes()).isEqualByComparingTo("13.775");
         assertThat(bill.total()).isEqualByComparingTo("86.275");
+    }
+
+    /** Totals worked out by hand from the grid published on steg.com.tn. */
+    @ParameterizedTest
+    @CsvSource({
+            "0,0,1.666",        // 2 kVA x 0.700 + 19 %
+            "50,3.1,5.233",
+            "100,9.6,12.438",
+            "200,35.2,41.33",
+            "300,65.4,74.644",  // every kWh at 0.218, VAT 7 %
+            "350,119.35,140.032", // every kWh at 0.341, VAT 13 %
+            "600,248.4,288.358"})
+    void officialStegGrid(BigDecimal kWh, BigDecimal energy, BigDecimal total) throws Exception {
+        TariffPlan steg;
+        try (var json = getClass().getResourceAsStream("/" + OfficialTariff.FILE)) {
+            steg = new ObjectMapper().findAndRegisterModules().readValue(json, TariffPlan.class);
+        }
+        for (int i = 0; i < steg.getTiers().size(); i++) steg.getTiers().get(i).setTierOrder(i + 1);
+        var bill = BillCalculator.calculate(kWh, steg);
+        assertThat(bill.energyCost()).isEqualByComparingTo(energy);
+        assertThat(bill.total()).isEqualByComparingTo(total);
+        assertThat(bill.tiers()).hasSize(kWh.signum());
     }
 
     @Test

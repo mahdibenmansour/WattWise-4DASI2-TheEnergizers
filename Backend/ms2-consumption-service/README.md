@@ -54,11 +54,28 @@ Errors use ProblemDetail plus an `error` code, e.g. `NO_ACTIVE_TARIFF`.
 
 - A meter index never goes down. A forgotten old reading can be added later if it fits between its neighbours.
 - `consumedKWh = index(end) - index(start)`. When the meter was not read on the last day of a month, the index of that day is interpolated between the two nearest readings. `complete=false` marks a partly measured month.
-- `Bill = sum(kWh in tier x price) + fixed fee + taxes`, using the plan valid at the end of the period.
+- `Bill = energy + fixed fee + taxes`, using the plan valid at the end of the period. Taxes = VAT on the fixed fee, VAT on the energy and the surcharges per kWh.
+- STEG prices the **whole** month at the rate of the tier reached (`pricingMode: WHOLE_CONSUMPTION`): 300 kWh cost 300 x 0.218, not a sum of tiers. `PROGRESSIVE` plans, the default, add the tiers up.
 - Only one tariff plan applies per date. A new plan ends the current open-ended one the day before it starts.
 - Forecast of the next month = mean of the moving average and the linear trend over the last N complete months.
 
-Tariffs are data. `demo/tariff-example.json` contains **invented** prices for demos; enter the official STEG grid with `POST /tariffs`.
+### STEG prices
+
+Tariffs are data. The official residential grid, [`steg-residential-2022-05.json`](src/main/resources/tariffs/steg-residential-2022-05.json), is saved at the first start (`wattwise.tariffs.load-official=false` to skip it). Source: [STEG, low voltage, in force since 1 May 2022](https://www.steg.com.tn/fr/page/les-tarifs-d%C3%A9lectricit%C3%A9), read on 1 January 2027. When STEG changes its prices, enter the new grid with `POST /tariffs`.
+
+| kWh in the month | Price (TND/kWh, before tax) | VAT on energy | Surcharges (TND/kWh) |
+|---|---|---|---|
+| 1-50 | 0.062 | 7 % | 0.005 municipal |
+| 51-100 | 0.096 | 7 % | 0.005 municipal |
+| 101-200 | 0.176 | 7 % | 0.005 municipal + 0.005 energy transition fund |
+| 201-300 | 0.218 | 7 % | same |
+| 301-500 | 0.341 | 13 % | same |
+| above 500 | 0.414 | 13 % | same |
+
+Limits of the estimate:
+
+- The plan assumes a **2 kVA** meter: fixed fee 2 x 0.700 TND + 19 % VAT. MS2 does not know the subscribed power, which stays in MS1. Above 2 kVA the fee is higher and the two cheapest prices do not apply (0.176 from the first kWh).
+- Residential use only, without the radio-television contribution (RTT) or any other amount that is not on the STEG tariff page.
 
 ## Events (exchange `wattwise.events`)
 

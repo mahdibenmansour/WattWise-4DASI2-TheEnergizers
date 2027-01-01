@@ -12,9 +12,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import tn.wattwise.ms2.config.OfficialTariff;
 import tn.wattwise.ms2.messaging.HouseholdEventHandler;
 import tn.wattwise.ms2.messaging.OutboxEventRepository;
 import tn.wattwise.ms2.repository.*;
+import tn.wattwise.ms2.service.TariffService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -37,6 +39,8 @@ class ApiTest {
     @Autowired MeterReadingRepository readings;
     @Autowired ConsumptionRecordRepository records;
     @Autowired BillEstimateRepository bills;
+    @Autowired TariffPlanRepository plans;
+    @Autowired TariffService tariffs;
     @Autowired ConsumptionForecastRepository forecasts;
 
     @BeforeEach
@@ -123,6 +127,22 @@ class ApiTest {
                 {"name":"hole","fixedFee":1,"taxRate":0.1,"effectiveFrom":"2010-01-01","effectiveTo":"2010-02-01",
                  "tiers":[{"minKWh":0,"maxKWh":50,"pricePerKWh":0.1},{"minKWh":60,"pricePerKWh":0.2}]}""")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_TIERS"));
+    }
+
+    @Test
+    void officialTariffReplacesTheOldExampleButNotAnotherPlan() throws Exception {
+        var loader = new OfficialTariff(plans, tariffs, mapper);
+        json("/api/v1/tariffs", """
+                {"name":"Example residential tariff","fixedFee":5,"taxRate":0.19,"effectiveFrom":"2020-01-01",
+                 "tiers":[{"minKWh":0,"pricePerKWh":0.1}]}""").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pricingMode").value("PROGRESSIVE"));
+        loader.run();
+        loader.run(); // next start: nothing to do
+        assertThat(plans.count()).isEqualTo(2);
+        mvc.perform(get("/api/v1/tariffs/current")).andExpect(jsonPath("$.effectiveFrom").value("2022-05-01"))
+                .andExpect(jsonPath("$.pricingMode").value("WHOLE_CONSUMPTION"))
+                .andExpect(jsonPath("$.tiers.length()").value(6))
+                .andExpect(jsonPath("$.tiers[4].energyTaxRate").value(0.13));
     }
 
     @Test

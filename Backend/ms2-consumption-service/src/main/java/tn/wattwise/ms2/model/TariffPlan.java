@@ -27,7 +27,7 @@ public class TariffPlan {
     @Column(nullable = false, precision = 10, scale = 3)
     private BigDecimal fixedFee;
 
-    /** Fraction, e.g. 0.19 for 19 %. */
+    /** VAT on the fixed fee, and on the energy of the tiers without their own rate. Fraction: 0.19 for 19 %. */
     @Column(nullable = false, precision = 6, scale = 4)
     private BigDecimal taxRate;
 
@@ -36,6 +36,11 @@ public class TariffPlan {
 
     private LocalDate effectiveTo;
 
+    /** Null on the plans saved before this column existed: they are PROGRESSIVE. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private PricingMode pricingMode = PricingMode.PROGRESSIVE;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -43,6 +48,16 @@ public class TariffPlan {
     @JoinColumn(name = "tariff_plan_id", nullable = false)
     @OrderBy("tierOrder ASC")
     private List<TariffTier> tiers = new ArrayList<>();
+
+    public PricingMode getPricingMode() {
+        return pricingMode == null ? PricingMode.PROGRESSIVE : pricingMode;
+    }
+
+    /** Part of the consumption billed at the price of this tier. */
+    public BigDecimal kWhBilledIn(TariffTier tier, BigDecimal kWh) {
+        if (getPricingMode() == PricingMode.PROGRESSIVE) return tier.kWhInTier(kWh);
+        return tier == getTierForConsumption(kWh) ? kWh : BigDecimal.ZERO;
+    }
 
     /** Tier reached by this consumption: its price is the cost of the last kWh used. */
     public TariffTier getTierForConsumption(BigDecimal kWh) {
