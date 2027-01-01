@@ -1,0 +1,11 @@
+{
+  "name": "Example residential tariff - replace with the official STEG grid",
+  "fixedFee": 5.000,
+  "taxRate": 0.19,
+  "effectiveFrom": "2020-01-01",
+  "tiers": [
+    { "minKWh": 0, "maxKWh": 100, "pricePerKWh": 0.100 },
+    { "minKWh": 100, "maxKWh": 300, "pricePerKWh": 0.200 },
+    { "minKWh": 300, "pricePerKWh": 0.350 }
+  ]
+}
