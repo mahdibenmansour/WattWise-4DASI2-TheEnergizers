@@ -94,6 +94,13 @@ services:
     depends_on: [discovery-service, config-server]
     mem_limit: 384m
 
+  # ---------- Frontend ----------
+  web:                                    # http://localhost:4200
+    build: ./Frontend/web
+    ports: ["4200:80"]
+    depends_on: [api-gateway]
+    mem_limit: 64m
+
   # ---------- Business microservices ----------
   ms1-household-service:
     build: ./Backend/ms1-household-service
