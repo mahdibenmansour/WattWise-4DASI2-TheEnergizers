@@ -1,6 +1,6 @@
 # WattWise TN — local infrastructure (owner: Farouk)
 #
-#   docker compose up -d                      # databases, broker, Keycloak, Zipkin, Eureka, Config, Gateway, MS3
+#   docker compose up -d                      # databases, broker, Keycloak, Zipkin, Eureka, Config, Gateway, MS2, MS3
 #   docker compose up -d postgres mysql mongo # only the databases
 #
 # One database per service, never shared. To save memory on a laptop, one server per engine
@@ -30,6 +30,11 @@ services:
       MYSQL_PASSWORD: wattwise
     ports: ["3306:3306"]
     volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:                          # MS2 waits until MySQL really accepts connections
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -uwattwise -pwattwise consumption_db -e 'select 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     mem_limit: 512m
 
   mongo:
@@ -85,6 +90,24 @@ services:
     mem_limit: 384m
 
   # ---------- Business microservices ----------
+  ms2-consumption-service:
+    build: ./Backend/ms2-consumption-service
+    environment:
+      # "dev" adds demo data (household 12, meter 3). Remove it once MS1 publishes MeterRegistered.
+      SPRING_PROFILES_ACTIVE: dev
+      MESSAGING_ENABLED: "true"
+      EUREKA_URL: http://discovery-service:8761/eureka
+      RABBITMQ_HOST: rabbitmq
+      DB_URL: jdbc:mysql://mysql:3306/consumption_db?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USER: wattwise
+      DB_PASSWORD: wattwise
+    ports: ["8082:8082"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      rabbitmq: {condition: service_started}
+      discovery-service: {condition: service_started}
+    mem_limit: 512m
+
   ms3-solar-service:
     build: ./Backend/ms3-solar-service
     environment:
@@ -98,7 +121,7 @@ services:
     depends_on: [postgres, discovery-service, config-server]
     mem_limit: 512m
 
-  # TODO (owners): add ms1-household-service (8081), ms2-consumption-service (8082),
+  # TODO (owners): add ms1-household-service (8081),
   # ms4-challenge-service (8084), ms5-optimization-service (8085),
   # ms6-outage-service (8086) and ms7-marketplace-service (8087) the same way.
 

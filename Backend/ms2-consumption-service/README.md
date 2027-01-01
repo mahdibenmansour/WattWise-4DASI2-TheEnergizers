@@ -20,6 +20,12 @@ MySQL must be running (XAMPP or the `mysql` container). The `dev` profile adds d
 
 Then open <http://localhost:8082/swagger-ui.html>. Tests use an in-memory database: `./mvnw test`.
 
+Or with Docker, from the repository root. This also starts MySQL, RabbitMQ and Eureka, and loads the demo data (stop XAMPP's MySQL first, port 3306 must be free):
+
+```bash
+docker compose up -d --build ms2-consumption-service
+```
+
 | Variable | Default |
 |---|---|
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | local `consumption_db`, `root`, empty |
