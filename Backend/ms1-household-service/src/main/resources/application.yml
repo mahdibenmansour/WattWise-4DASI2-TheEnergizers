@@ -4,12 +4,25 @@ spring:
   # Settings come from the Config Server when it is running; the service still starts without it.
   config:
     import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
-  # Session 4: no database container yet, so the datasource is switched off by default.
-  # Run with the "db" profile once PostgreSQL household_db is available.
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/household_db}
+    username: ${DB_USER:wattwise}
+    password: ${DB_PASSWORD:wattwise}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # The outbox relay waits for the broker's confirmation before marking an event as sent
+    publisher-confirm-type: simple
+
+# MESSAGING_ENABLED=false runs MS1 without RabbitMQ: events wait in the outbox table
+wattwise:
+  messaging:
+    enabled: ${MESSAGING_ENABLED:true}
 
 server:
   port: 8081
@@ -25,6 +38,9 @@ eureka:
     status-page-url-path: /swagger-ui/index.html
 
 management:
+  health:
+    rabbit:
+      enabled: ${wattwise.messaging.enabled}
   endpoints:
     web:
       exposure:
@@ -37,17 +53,11 @@ springdoc:
     path: /swagger-ui.html
 
 ---
+# Demo without RabbitMQ: adds one household (config/DemoData.java)
 spring:
   config:
     activate:
-      on-profile: db
-  autoconfigure:
-    exclude: []
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/household_db}
-    username: ${DB_USER:wattwise}
-    password: ${DB_PASSWORD:wattwise}
-  jpa:
-    hibernate:
-      ddl-auto: update
-    open-in-view: false
+      on-profile: dev
+wattwise:
+  messaging:
+    enabled: ${MESSAGING_ENABLED:false}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MeterRegistered v1",
+  "description": "Published by MS1 on exchange wattwise.events, routing key meter.registered, when a meter is added to a household. Consumer: MS2.",
+  "type": "object",
+  "required": ["eventId", "eventType", "version", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "MeterRegistered" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "source": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "required": ["householdId", "meterId"],
+      "properties": {
+        "householdId": { "type": "integer" },
+        "meterId": { "type": "integer" }
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "0c8c1f5e-52f0-4c43-8a8e-7f3a4b0c9d21",
+      "eventType": "MeterRegistered",
+      "version": 1,
+      "occurredAt": "2027-01-01T08:15:00Z",
+      "source": "ms1-household-service",
+      "payload": { "householdId": 12, "meterId": 3 }
+    }
+  ]
+}
