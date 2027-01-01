@@ -11,24 +11,27 @@ Households, members, electricity meters, appliances and household energy profile
 | Database | PostgreSQL `household_db` (exclusive to this service) |
 | Package | `tn.esprit.wattwise.household` |
 
-## Status (session 4)
+## Status
 
-Project created: it starts, registers in Eureka, reads the Config Server when it runs, and exposes a check endpoint and Swagger. Business logic comes after the design is validated.
-
-The version follows the team template (Boot 3.5.6, springdoc 2.8.9) rather than the 3.3.x / 2.6.0 first planned, so every Java service uses the same Spring Cloud release train.
+| Part | State |
+|---|---|
+| Electricity meters, `MeterRegistered` event | Done |
+| Outbox for all MS1 events (`EventPublisher`) | Done |
+| `Household` table | Done; its API, `HouseholdCreated` and `HouseholdDeleted` are to do |
+| Members and roles, appliances, energy profile, Keycloak claim | To do |
 
 ## Run it
 
+PostgreSQL is now required (`docker compose up -d postgres` from the repository root). The `dev` profile adds a demo household (id 1) and does not need RabbitMQ:
+
 ```bash
 cd Backend/ms1-household-service
-./mvnw spring-boot:run            # Windows: mvnw.cmd spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-- Check endpoint: http://localhost:8081/api/v1/hello
 - Swagger UI: http://localhost:8081/swagger-ui.html
-- Health: http://localhost:8081/actuator/health
-
-Without Eureka or the Config Server running, the service still starts (it only logs a connection warning). With PostgreSQL running, start it with the `db` profile: `./mvnw spring-boot:run -Dspring-boot.run.profiles=db`.
+- Check endpoint: http://localhost:8081/api/v1/hello
+- Tests (in-memory database): `./mvnw test`
 
 To register with a Eureka server on another PC, pass its address and your own network IP:
 
@@ -36,10 +39,26 @@ To register with a Eureka server on another PC, pass its address and your own ne
 $env:EUREKA_URL="http://<EUREKA_PC_IP>:8761/eureka"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--eureka.instance.ip-address=<YOUR_IP>"
 ```
 
-## Next steps (shared work)
+## Meters API (`/api/v1`)
 
-- Document API contracts, events and dependency failure behavior before adding business logic.
-- Every member contributes at least one personal commit to shared MS1; coordinate tasks and changes across the team.
-- Verify startup, the hello response, OpenAPI and discovery registration; commit from your own account.
+| Method | Endpoint | Codes |
+|---|---|---|
+| POST | `/households/{householdId}/meters` | 201, 400, 404, 409 number already registered |
+| GET | `/households/{householdId}/meters` | 200, 404 |
+| GET | `/households/{householdId}/meters/{meterId}` | 200, 404 |
+| PUT | `/households/{householdId}/meters/{meterId}` | 200, 400, 404, 409 deactivated |
+| PATCH | `/households/{householdId}/meters/{meterId}/deactivate` | 204, 404 |
+
+- `meterNumber` is unique on the platform and cannot change. A deactivated meter is kept, because past consumption refers to it.
+- Registering a meter publishes [`MeterRegistered`](../../contracts/events/meter-registered.v1.json), so MS2 accepts its readings.
+- Not done yet: "only the OWNER manages meters". It needs members and the Keycloak token; until then the endpoints are open.
+
+## Publish another MS1 event
+
+Inside a `@Transactional` method:
+
+```java
+events.publish("ApplianceAdded", "appliance.added", new ApplianceAddedPayload(...));
+```
 
 See the [project overview](../../README.md) for the agreed architecture, technologies and team responsibilities.

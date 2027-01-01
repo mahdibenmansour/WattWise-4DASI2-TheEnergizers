@@ -1,6 +1,6 @@
 # WattWise TN — local infrastructure (owner: Farouk)
 #
-#   docker compose up -d                      # databases, broker, Keycloak, Zipkin, Eureka, Config, Gateway, MS2, MS3
+#   docker compose up -d                      # databases, broker, Keycloak, Zipkin, Eureka, Config, Gateway, MS1-MS3
 #   docker compose up -d postgres mysql mongo # only the databases
 #
 # One database per service, never shared. To save memory on a laptop, one server per engine
@@ -19,6 +19,11 @@ services:
     volumes:
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:                          # MS1 waits until its database exists
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U wattwise -d household_db -c 'select 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     mem_limit: 512m
 
   mysql:
@@ -90,6 +95,25 @@ services:
     mem_limit: 384m
 
   # ---------- Business microservices ----------
+  ms1-household-service:
+    build: ./Backend/ms1-household-service
+    environment:
+      # "dev" adds a demo household (id 1). Remove it once POST /households exists.
+      SPRING_PROFILES_ACTIVE: dev
+      MESSAGING_ENABLED: "true"
+      EUREKA_URL: http://discovery-service:8761/eureka
+      CONFIG_SERVER_URL: http://config-server:8888
+      RABBITMQ_HOST: rabbitmq
+      DB_URL: jdbc:postgresql://postgres:5432/household_db
+      DB_USER: wattwise
+      DB_PASSWORD: wattwise
+    ports: ["8081:8081"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_started}
+      discovery-service: {condition: service_started}
+    mem_limit: 512m
+
   ms2-consumption-service:
     build: ./Backend/ms2-consumption-service
     environment:
@@ -121,8 +145,7 @@ services:
     depends_on: [postgres, discovery-service, config-server]
     mem_limit: 512m
 
-  # TODO (owners): add ms1-household-service (8081),
-  # ms4-challenge-service (8084), ms5-optimization-service (8085),
+  # TODO (owners): add ms4-challenge-service (8084), ms5-optimization-service (8085),
   # ms6-outage-service (8086) and ms7-marketplace-service (8087) the same way.
 
 volumes:
