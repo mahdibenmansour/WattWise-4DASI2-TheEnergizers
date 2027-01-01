@@ -1,0 +1,22 @@
+:host { display: flex; min-height: 100vh; }
+nav { flex: none; width: 260px; background: var(--navy); color: #fff; padding: 28px 18px; display: flex; flex-direction: column; gap: 26px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; }
+.brand b { color: var(--amber); }
+.menu { display: flex; flex-direction: column; gap: 6px; }
+.menu a { display: flex; align-items: center; gap: 10px; padding: 11px 10px; border-radius: 10px; font-size: 14px; text-decoration: none; color: #e6eaf2; white-space: nowrap; }
+.menu a:hover { background: #22304f; }
+.menu a.active { background: var(--amber); color: var(--navy); font-weight: 600; }
+.menu small { margin-left: auto; font-size: 11px; opacity: 0.8; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.household { margin-top: auto; padding: 0 10px; font-size: 13px; color: #c9d2e4; display: flex; flex-direction: column; gap: 6px; }
+.household input { width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #3d4a63; background: #22304f; color: #fff; }
+main { flex: 1; min-width: 0; padding: 28px 36px 40px; }
+
+@media (max-width: 800px) {
+  :host { flex-direction: column; }
+  nav { width: 100%; padding: 14px; gap: 12px; }
+  .menu { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .household { flex-direction: row; align-items: center; margin: 0; }
+  .household input { width: 90px; }
+  main { padding: 20px 16px 32px; }
+}

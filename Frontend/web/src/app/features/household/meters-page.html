@@ -1,0 +1,85 @@
+<div class="page">
+  <header>
+    <p class="muted">Household {{ household.id() }}</p>
+    <h1>Household</h1>
+  </header>
+
+  <div class="columns">
+    <section class="card main" aria-labelledby="meters-title">
+      <h2 id="meters-title">STEG meters</h2>
+      @if (meters.error(); as e) {
+        <p class="notice error" role="alert">{{ errorMessage(e) }}</p>
+      } @else if (meters.hasValue()) {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Number</th><th>Type</th><th class="number">Power</th><th>Installed</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+              @for (meter of meters.value(); track meter.id) {
+                <tr>
+                  <td><strong>{{ meter.meterNumber }}</strong></td>
+                  <td>{{ meter.meterType === 'SINGLE_PHASE' ? 'Single-phase' : 'Three-phase' }}</td>
+                  <td class="number">{{ meter.subscribedPower }} kVA</td>
+                  <td>{{ meter.installedAt ? (meter.installedAt | date: 'd MMM y') : '—' }}</td>
+                  <td>
+                    <span class="badge" [class.off]="meter.status === 'INACTIVE'">
+                      {{ meter.status === 'ACTIVE' ? 'Active' : 'Inactive' }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (meter.status === 'ACTIVE') {
+                      <div class="row">
+                        <button type="button" class="button compact" [disabled]="saving()" (click)="edit(meter)"
+                                [attr.aria-label]="'Edit meter ' + meter.meterNumber">Edit</button>
+                        <button type="button" class="button compact" [disabled]="saving()" (click)="deactivate(meter, form)"
+                                [attr.aria-label]="'Deactivate meter ' + meter.meterNumber">Deactivate</button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="muted">No meter yet. Register the first one.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">Loading…</p>
+      }
+    </section>
+
+    <section class="card side" aria-labelledby="form-title">
+      <form #form="ngForm" class="form" (ngSubmit)="save(form)">
+        <h2 id="form-title">{{ editing() ? 'Edit meter' : 'Register a meter' }}</h2>
+        <label class="field">
+          Meter number
+          <input name="meterNumber" [(ngModel)]="meterNumber" required maxlength="30" pattern="[0-9A-Za-z\-]+"
+                 [readonly]="!!editing()" autocomplete="off">
+          <span class="small muted">{{ editing() ? 'The number cannot change.' : 'Letters, digits and dashes, as printed on the meter.' }}</span>
+        </label>
+        <label class="field">
+          Type
+          <select name="meterType" [(ngModel)]="meterType">
+            <option value="SINGLE_PHASE">Single-phase</option>
+            <option value="THREE_PHASE">Three-phase</option>
+          </select>
+        </label>
+        <label class="field">
+          Subscribed power (kVA)
+          <input name="subscribedPower" type="number" [(ngModel)]="subscribedPower" required min="0.01" max="999999.99" step="0.01">
+        </label>
+        <label class="field">
+          Installed on (optional)
+          <input name="installedAt" type="date" [(ngModel)]="installedAt" [max]="today">
+        </label>
+        @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+        <div class="row">
+          <button class="button primary" [disabled]="form.invalid || saving()">{{ editing() ? 'Save' : 'Register' }}</button>
+          @if (editing()) { <button type="button" class="button" (click)="reset(form)">Cancel</button> }
+        </div>
+      </form>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,9 @@
+.up { color: #b45309; font-weight: 600; }
+.down { color: var(--green); font-weight: 600; }
+.breakdown > h2 { margin: 0; }
+.breakdown, .bill { display: flex; flex-direction: column; gap: 14px; }
+.bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.rule { border-top: 1px dashed var(--field); padding-top: 10px; }

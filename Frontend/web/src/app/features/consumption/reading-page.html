@@ -1,0 +1,69 @@
+<div class="page">
+  <header>
+    <a class="back" routerLink="/consumption">← Consumption &amp; bill</a>
+    <h1>Record a meter reading</h1>
+    <p class="muted">Household {{ household.id() }}</p>
+  </header>
+
+  @if (!meters().length) {
+    <p class="card">
+      @if (loading()) { Loading… } @else { No active meter. <a routerLink="/household">Register a meter first</a>. }
+    </p>
+  } @else {
+    <div class="columns">
+      <form #form="ngForm" class="card main form" (ngSubmit)="save()">
+        <label class="field">
+          Meter
+          <select name="meter" [(ngModel)]="meterId">
+            @for (m of meters(); track m.id) { <option [ngValue]="m.id">{{ m.name }}</option> }
+          </select>
+        </label>
+        <div class="two">
+          <label class="field">
+            Index on the meter (kWh)
+            <input class="index" name="value" type="number" [(ngModel)]="value" required min="0" max="99999999999" step="0.001">
+          </label>
+          <label class="field">
+            Reading date
+            <input name="date" type="date" [(ngModel)]="date" required [max]="today">
+          </label>
+        </div>
+        <fieldset>
+          <legend>Source</legend>
+          <label><input type="radio" name="source" value="MANUAL" [(ngModel)]="source"> Read manually</label>
+          <label><input type="radio" name="source" value="IMPORTED" [(ngModel)]="source"> Imported from bill</label>
+        </fieldset>
+
+        @if (previous(); as p) {
+          @if (used() !== null) {
+            <p class="notice" [class.warning]="used()! < 0">
+              @if (used()! < 0) {
+                Lower than the reading of {{ p.readingDate | date: 'd MMM y' }} ({{ p.readingValueKWh | number: '1.0-3' }} kWh). Check the index.
+              } @else {
+                <strong>{{ used() | number: '1.0-3' }} kWh</strong> since {{ p.readingDate | date: 'd MMM y' }} ({{ p.readingValueKWh | number: '1.0-3' }} kWh).
+              }
+            </p>
+          }
+        }
+        @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+        <div class="row">
+          <button class="button primary" [disabled]="form.invalid || saving()">Save reading</button>
+          <a class="button" routerLink="/consumption">Back to consumption</a>
+        </div>
+      </form>
+
+      <section class="card side" aria-labelledby="last-title">
+        <h2 id="last-title">Last readings</h2>
+        <ul>
+          @for (r of history().slice(0, 5); track r.id) {
+            <li><span>{{ r.readingDate | date: 'd MMM y' }}</span><strong>{{ r.readingValueKWh | number: '1.0-3' }} kWh</strong></li>
+          } @empty {
+            <li class="muted">No reading yet for this meter.</li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+</div>
