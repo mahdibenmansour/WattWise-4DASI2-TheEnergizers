@@ -50,7 +50,7 @@ Each backend folder has a concise handoff README. Empty diagram folders contain 
 
 ## Seven business microservices
 
-MS1 User, Household & Meter Management is shared by the team. Ryma, Farouk, Yassine Arfaoui, Selim and Yasmine own MS2–MS6 respectively; Mahdi owns MS7 Energy Marketplace in Python / FastAPI. The gateway, discovery and configuration components are infrastructure and do not count toward the seven.
+MS1 User, Household & Meter Management is shared by the team. Ryma, Farouk, Yassine Arfaoui, Selim and Yasmine own MS2–MS6 respectively; Mahdi owns MS7 Energy Marketplace in Spring Boot. The gateway, discovery and configuration components are infrastructure and do not count toward the seven.
 
 | Service / folder | Owner | Port | Dedicated database | Responsibility |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ flowchart TB
     K["Keycloak · OAuth2 / OIDC"] -. "JWT validation" .-> G
     G --> H["MS1 · NestJS :8081"]
     G --> S["MS2–MS6 · Spring Boot :8082–8086"]
-    G --> P["MS7 · FastAPI :8087"]
+    G --> P["MS7 · Spring Boot :8087"]
     H --> HD["household_db · PostgreSQL"]
     S --> D["Five separate service databases"]
     P --> E["marketplace_db · PostgreSQL"]
@@ -82,12 +82,12 @@ flowchart TB
     H --> R
     R --> P
     S -. "register / discover" .-> U["Eureka :8761"]
-    P -. "py_eureka_client" .-> U
+    P -. "register / discover" .-> U
     C["Git-backed Config Server :8888"] -. "configuration" .-> S
     S <-->|"REST / HTTP"| P
 ```
 
-The Angular client sends application API traffic only through the gateway. The gateway checks Keycloak JWTs. Every business service, including MS7, registers with Eureka. Java synchronous clients use OpenFeign with Resilience4j circuit breakers and fallbacks; MS7 uses Python HTTP clients. RabbitMQ carries asynchronous domain events. The deployment target is Docker Compose.
+The Angular client sends application API traffic only through the gateway. The gateway checks Keycloak JWTs. Every business service, including MS7, registers with Eureka. Java synchronous clients use OpenFeign with Resilience4j circuit breakers and fallbacks. RabbitMQ carries asynchronous domain events. The deployment target is Docker Compose.
 
 | Platform component | Technology | Port | Owner |
 |---|---|---|---|
@@ -127,8 +127,8 @@ Consumers can process queued events after recovery. Durable queues, acknowledgem
 | MS1 | Node.js, TypeScript, NestJS, TypeORM |
 | MS2–MS6 | Java 17, Spring Boot 3.3.x, Maven |
 | Java naming | Group `tn.esprit.wattwise`; packages `tn.esprit.wattwise.<domain>` |
-| MS7 | Python, FastAPI, Uvicorn, `py_eureka_client` |
-| API documentation | OpenAPI; springdoc 2.6.0 for Spring, FastAPI `/docs` |
+| MS7 | Java 17, Spring Boot 3.5.6, Maven, Flyway |
+| API documentation | OpenAPI; springdoc 2.6.0 for Spring (MS7 page: `/docs`) |
 | Service platform | Spring Cloud Gateway, Eureka, Spring Cloud Config |
 | Authentication | Keycloak, OAuth2 / OIDC, JWT |
 | Communication | OpenFeign, Resilience4j, RabbitMQ |
@@ -166,11 +166,11 @@ Read this overview and your service README before implementing. There is current
 
 1. Farouk implements Eureka, the gateway, Git-backed Config Server and Compose infrastructure with all seven isolated databases.
 2. The team creates shared MS1 in NestJS, and the owners of MS2–MS6 create their Java 17 / Spring Boot 3.3.x Maven projects using the exact folder/service names, ports and databases above.
-3. Mahdi initializes MS7 in FastAPI with Uvicorn, OpenAPI and Eureka registration; every member contributes to shared MS1.
+3. Mahdi initializes MS7 in Spring Boot with OpenAPI and Eureka registration; every member contributes to shared MS1.
 4. Ryma initializes Angular under `Frontend/web`, with feature modules aligned to the seven domains.
 5. Owners document and verify their service before adding later-session business logic.
 
-Required tools for that phase are Git, JDK 17, Maven (or the project wrapper), Docker with Compose, Python and an Angular-compatible Node.js/npm version. Exact Python, Angular/Node and Spring Cloud versions must be recorded when selected.
+Required tools for that phase are Git, JDK 17, Maven (or the project wrapper), Docker with Compose, and an Angular-compatible Node.js/npm version. Exact Angular/Node and Spring Cloud versions must be recorded when selected.
 
 Once the corresponding applications and configuration exist, the intended local workflow is:
 
@@ -180,10 +180,6 @@ docker compose up -d
 
 # Each Java project, after its pom.xml exists:
 mvn spring-boot:run
-
-# Backend/ms7-marketplace-service, after requirements.txt and main.py exist:
-python -m pip install -r requirements.txt
-python -m uvicorn main:app --port 8087 --reload
 
 # Frontend/web, after Angular initialization:
 npm install
@@ -220,7 +216,7 @@ Business APIs use the `/api/v1` prefix. Each service owner will document detaile
 | S9 | Keycloak security |
 | S10 | Docker deployment, frontend integration and final demo |
 
-The schedule is provisional. Prototype FastAPI/Eureka/RabbitMQ integration early, protect synchronous dependencies, coordinate container configuration and review personal contributions regularly. Marketplace rules and listing/offer contracts must be documented before implementation.
+The schedule is provisional. Prototype Eureka/RabbitMQ integration early, protect synchronous dependencies, coordinate container configuration and review personal contributions regularly. Marketplace rules and listing/offer contracts must be documented before implementation.
 
 ## Collaboration
 
