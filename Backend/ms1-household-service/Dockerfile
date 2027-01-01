@@ -1,13 +1,17 @@
+# syntax=docker/dockerfile:1
 # Build stage
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM node:24-alpine AS build
 WORKDIR /app
-COPY pom.xml .
-COPY src src
-# The cache keeps the downloaded libraries between builds, even when a build fails (slow connection)
-RUN --mount=type=cache,target=/root/.m2 mvn -q -B package -DskipTests
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY . .
+RUN npm run build && npm prune --omit=dev
 
 # Run stage
-FROM eclipse-temurin:17-jre
+FROM node:24-alpine
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
-ENTRYPOINT ["java", "-jar", "app.jar"]
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules node_modules
+COPY --from=build /app/dist dist
+USER node
+CMD ["node", "dist/main.js"]

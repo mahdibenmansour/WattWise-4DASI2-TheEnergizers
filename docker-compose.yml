@@ -105,21 +105,18 @@ services:
   ms1-household-service:
     build: ./Backend/ms1-household-service
     environment:
-      # "dev" adds a demo household (id 1). Remove it once POST /households exists.
-      SPRING_PROFILES_ACTIVE: dev
-      MESSAGING_ENABLED: "true"
+      # Adds a demo household (id 1). Remove it once POST /households exists.
+      DEMO_DATA: "true"
       EUREKA_URL: http://discovery-service:8761/eureka
       CONFIG_SERVER_URL: http://config-server:8888
       RABBITMQ_HOST: rabbitmq
-      DB_URL: jdbc:postgresql://postgres:5432/household_db
-      DB_USER: wattwise
-      DB_PASSWORD: wattwise
+      DB_URL: postgres://wattwise:wattwise@postgres:5432/household_db
     ports: ["8081:8081"]
     depends_on:
       postgres: {condition: service_healthy}
       rabbitmq: {condition: service_started}
       discovery-service: {condition: service_started}
-    mem_limit: 512m
+    mem_limit: 256m
 
   ms2-consumption-service:
     build: ./Backend/ms2-consumption-service

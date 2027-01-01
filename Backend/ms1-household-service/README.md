@@ -7,37 +7,48 @@ Households, members, electricity meters, appliances and household energy profile
 | Owner | Shared by the team |
 | Service name | `ms1-household-service` |
 | Port | 8081 |
-| Technology | Java 17 · Spring Boot 3.5.6 · Spring Cloud 2025.0.0 · Maven (same template as MS3, MS4, MS6) |
+| Technology | Node.js 24 · TypeScript · NestJS 11 · TypeORM |
 | Database | PostgreSQL `household_db` (exclusive to this service) |
-| Package | `tn.esprit.wattwise.household` |
 
-## Status
+## Parts
 
-| Part | State |
-|---|---|
-| Electricity meters, `MeterRegistered` event | Done |
-| Outbox for all MS1 events (`EventPublisher`) | Done |
-| `Household` table | Done; its API, `HouseholdCreated` and `HouseholdDeleted` are to do |
-| Members and roles, appliances, energy profile, Keycloak claim | To do |
+| Part | Folder | State |
+|---|---|---|
+| Electricity meters, `MeterRegistered` event | `src/meters` | Done |
+| Outbox and RabbitMQ relay for all MS1 events | `src/events` | Done |
+| Eureka registration, Config Server, errors, Swagger | `src/discovery`, `src/common` | Done |
+| Household API, `HouseholdCreated`, `HouseholdDeleted` | `src/households` | Table only |
+| Appliances, `ApplianceAdded` | `src/appliances` | To do |
+| Members and roles | `src/members` | To do |
+| Energy profile | `src/energy-profile` | To do |
+| Keycloak token check, `household_ids` claim | `src/auth` | To do |
 
 ## Run it
 
-PostgreSQL is now required (`docker compose up -d postgres` from the repository root). The `dev` profile adds a demo household (id 1) and does not need RabbitMQ:
+Needs Node.js 22 or later, and PostgreSQL (`docker compose up -d postgres` from the repository root).
 
 ```bash
 cd Backend/ms1-household-service
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+npm install
+cp .env.example .env      # demo household (id 1), no RabbitMQ needed
+npm run start:dev
 ```
 
 - Swagger UI: http://localhost:8081/swagger-ui.html
 - Check endpoint: http://localhost:8081/api/v1/hello
-- Tests (in-memory database): `./mvnw test`
+- Tests: `npm test`. They need PostgreSQL and use their own `ms1_test` schema, never the real tables.
 
-To register with a Eureka server on another PC, pass its address and your own network IP:
+Without Eureka or the Config Server, MS1 still starts and only logs a warning.
 
-```powershell
-$env:EUREKA_URL="http://<EUREKA_PC_IP>:8761/eureka"; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--eureka.instance.ip-address=<YOUR_IP>"
-```
+| Variable | Default | Use |
+|---|---|---|
+| `DB_URL` | `postgres://wattwise:wattwise@localhost:5432/household_db` | Database |
+| `DEMO_DATA` | `false` | Adds one household when there is none |
+| `MESSAGING_ENABLED` | `true` | `false`: events wait in the outbox table |
+| `RABBITMQ_HOST`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | `localhost`, `guest`, `guest` | RabbitMQ |
+| `EUREKA_URL`, `EUREKA_ENABLED` | `http://localhost:8761/eureka`, `true` | Eureka |
+| `HOST_IP` | first network address | Address given to Eureka, when it runs on another PC |
+| `CONFIG_SERVER_URL` | `http://localhost:8888` | Config Server |
 
 ## Meters API (`/api/v1`)
 
@@ -53,12 +64,18 @@ $env:EUREKA_URL="http://<EUREKA_PC_IP>:8761/eureka"; .\mvnw.cmd spring-boot:run 
 - Registering a meter publishes [`MeterRegistered`](../../contracts/events/meter-registered.v1.json), so MS2 accepts its readings.
 - Not done yet: "only the OWNER manages meters". It needs members and the Keycloak token; until then the endpoints are open.
 
-## Publish another MS1 event
+## Add a part
 
-Inside a `@Transactional` method:
+1. Copy the structure of `src/meters`: entity (table), dto (request and response), service (rules), controller (URLs), module.
+2. Add the module to the `imports` of `src/app.module.ts`.
+3. Keep the URLs under `/households`, the only MS1 path routed by the gateway.
+4. To publish an event, import `EventsModule` and call the publisher inside the same transaction as the change:
 
-```java
-events.publish("ApplianceAdded", "appliance.added", new ApplianceAddedPayload(...));
+```ts
+await this.dataSource.transaction(async (tx) => {
+  const appliance = await tx.save(Appliance, { ...request, householdId });
+  await this.events.publish(tx, 'ApplianceAdded', 'appliance.added', { householdId, applianceId: appliance.id });
+});
 ```
 
 See the [project overview](../../README.md) for the agreed architecture, technologies and team responsibilities.
