@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConsumptionCalculated v1",
+  "description": "Published by MS2 on exchange wattwise.events, routing key consumption.calculated, each time the monthly consumption of a meter is computed or corrected. Consumers: MS4, MS5. The same recordId can come again with a newer value: replace the old value, do not add it.",
+  "type": "object",
+  "required": ["eventId", "eventType", "version", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "ConsumptionCalculated" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "source": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "required": ["householdId", "recordId", "meterId", "periodStart", "periodEnd", "consumedKWh"],
+      "properties": {
+        "householdId": { "type": "integer" },
+        "recordId": { "type": "integer" },
+        "meterId": { "type": "integer" },
+        "periodStart": { "type": "string", "format": "date" },
+        "periodEnd": { "type": "string", "format": "date" },
+        "consumedKWh": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "6b1f0c1e-3c1d-4a5f-9a0e-2c7d9e1b4f10",
+      "eventType": "ConsumptionCalculated",
+      "version": 1,
+      "occurredAt": "2026-11-01T08:15:00Z",
+      "source": "ms2-consumption-service",
+      "payload": {
+        "householdId": 12, "recordId": 301, "meterId": 3,
+        "periodStart": "2026-10-01", "periodEnd": "2026-10-31", "consumedKWh": 412.5
+      }
+    }
+  ]
+}

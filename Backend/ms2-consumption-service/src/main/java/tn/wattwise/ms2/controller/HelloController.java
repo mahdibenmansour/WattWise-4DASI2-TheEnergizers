@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/ms2")
+@RequestMapping({"/api/ms2", "/api/v1"})
 @Tag(name = "MS2 Consumption Service", description = "Basic test endpoints")
 public class HelloController {
 

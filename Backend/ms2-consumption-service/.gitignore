@@ -1,6 +1,7 @@
 HELP.md
-../target/
-../.idea/.mvn/wrapper/maven-wrapper.jar
+target/
+.idea/
+.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
