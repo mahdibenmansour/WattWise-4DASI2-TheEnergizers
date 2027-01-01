@@ -1,0 +1,167 @@
+@startuml MS2_Consumption_ClassDiagram
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  HeaderBackgroundColor #DAE8FC
+}
+skinparam class<<event infra>> {
+  HeaderBackgroundColor #E8E8E8
+  BorderColor #888888
+  FontColor #444444
+}
+skinparam class<<local copy>> {
+  HeaderBackgroundColor #E8F3E0
+  BorderColor #2D7600
+}
+skinparam enum {
+  BackgroundColor #FFFFFF
+  BorderColor #555555
+  HeaderBackgroundColor #FFF2CC
+}
+skinparam note {
+  BackgroundColor #F5F5F5
+  BorderColor #999999
+}
+title <size:18><b>MS2 — Electricity Consumption & Bills : Class diagram</b></size>
+
+class MeterReading {
+  - id : Long
+  - meterId : Long
+  - householdId : Long
+  - readingValueKWh : BigDecimal
+  - readingDate : LocalDate
+  - source : ReadingSource
+}
+
+class ConsumptionRecord {
+  - id : Long
+  - meterId : Long
+  - householdId : Long
+  - periodStart : LocalDate
+  - periodEnd : LocalDate
+  - periodType : PeriodType
+  - consumedKWh : BigDecimal
+  - complete : boolean
+  --
+  + month() : YearMonth
+}
+
+class BillEstimate {
+  - id : Long
+  - householdId : Long
+  - consumedKWh : BigDecimal
+  - energyCost : BigDecimal
+  - fixedFee : BigDecimal
+  - taxes : BigDecimal
+  - totalAmount : BigDecimal
+  - generatedAt : Instant
+}
+
+class ConsumptionForecast {
+  - id : Long
+  - householdId : Long
+  - meterId : Long
+  - forecastPeriod : LocalDate
+  - predictedKWh : BigDecimal
+  - predictedBill : BigDecimal [0..1]
+  - confidenceLevel : BigDecimal
+}
+
+class TariffPlan {
+  - id : Long
+  - name : String
+  - fixedFee : BigDecimal
+  - taxRate : BigDecimal
+  - effectiveFrom : LocalDate
+  - effectiveTo : LocalDate [0..1]
+  - pricingMode : PricingMode
+  - active : boolean
+  --
+  + getTierForConsumption(kWh) : TariffTier
+  + kWhBilledIn(tier, kWh) : BigDecimal
+}
+
+class TariffTier {
+  - id : Long
+  - tierOrder : Integer
+  - minKWh : BigDecimal
+  - maxKWh : BigDecimal [0..1]
+  - pricePerKWh : BigDecimal
+  - energyTaxRate : BigDecimal [0..1]
+  - surchargePerKWh : BigDecimal [0..1]
+  --
+  + kWhInTier(consumedKWh) : BigDecimal
+}
+
+class MeterRef <<local copy>> {
+  - meterId : Long
+  - householdId : Long
+}
+
+class OutboxEvent <<event infra>> {
+  - id : Long
+  - eventId : String
+  - eventType : String
+  - routingKey : String
+  - body : String
+  - createdAt : Instant
+  - publishedAt : Instant [0..1]
+}
+
+class ProcessedEvent <<event infra>> {
+  - eventId : String
+  - eventType : String
+  - processedAt : Instant
+}
+
+enum ReadingSource {
+  MANUAL
+  IMPORTED
+}
+enum PeriodType {
+  DAILY
+  MONTHLY
+}
+enum PricingMode {
+  PROGRESSIVE
+  WHOLE_CONSUMPTION
+}
+
+ConsumptionRecord ..> MeterReading : computed from
+BillEstimate "0..*" --> "1" ConsumptionRecord : based on
+BillEstimate "0..*" --> "1" TariffPlan : applies
+ConsumptionForecast ..> ConsumptionRecord : uses history
+ConsumptionForecast "0..*" --> "0..1" TariffPlan : priced with
+TariffPlan "1" *-- "1..*" TariffTier : contains
+MeterReading ..> MeterRef : checks meter locally
+ConsumptionRecord ..> OutboxEvent : ConsumptionCalculated
+ProcessedEvent ..> MeterRef : MeterRegistered applied once
+
+MeterReading --> ReadingSource
+ConsumptionRecord --> PeriodType
+TariffPlan --> PricingMode
+
+note bottom of MeterRef
+  Filled from MS1 events (MeterRegistered,
+  HouseholdDeleted). No call to MS1.
+end note
+
+note bottom of OutboxEvent
+  Saved in the same transaction as the record,
+  then sent to RabbitMQ.
+end note
+
+note bottom of PricingMode
+  STEG uses WHOLE_CONSUMPTION:
+  the price of the tier reached
+  applies to every kWh.
+end note
+
+@enduml
