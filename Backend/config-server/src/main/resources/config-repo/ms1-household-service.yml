@@ -1,0 +1,3 @@
+# Settings for MS1 - Household. MS1 runs on Node.js, so the names are environment variable names.
+# How often waiting events are sent to RabbitMQ, in milliseconds
+OUTBOX_INTERVAL_MS: 2000

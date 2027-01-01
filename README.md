@@ -72,11 +72,14 @@ PostgreSQL supports MS1's household relationships and integrity, MS3's relationa
 flowchart TB
     A["Angular web client"] --> G["API Gateway :8080"]
     K["Keycloak · OAuth2 / OIDC"] -. "JWT validation" .-> G
-    G --> S["MS1–MS6 · Spring Boot :8081–8086"]
+    G --> H["MS1 · NestJS :8081"]
+    G --> S["MS2–MS6 · Spring Boot :8082–8086"]
     G --> P["MS7 · FastAPI :8087"]
-    S --> D["Six separate service databases"]
+    H --> HD["household_db · PostgreSQL"]
+    S --> D["Five separate service databases"]
     P --> E["marketplace_db · PostgreSQL"]
     S <--> R["RabbitMQ domain events"]
+    H --> R
     R --> P
     S -. "register / discover" .-> U["Eureka :8761"]
     P -. "py_eureka_client" .-> U
@@ -121,7 +124,8 @@ Consumers can process queued events after recovery. Durable queues, acknowledgem
 | Area | Agreed technology |
 |---|---|
 | Web | Angular |
-| MS1–MS6 | Java 17, Spring Boot 3.3.x, Maven |
+| MS1 | Node.js, TypeScript, NestJS, TypeORM |
+| MS2–MS6 | Java 17, Spring Boot 3.3.x, Maven |
 | Java naming | Group `tn.esprit.wattwise`; packages `tn.esprit.wattwise.<domain>` |
 | MS7 | Python, FastAPI, Uvicorn, `py_eureka_client` |
 | API documentation | OpenAPI; springdoc 2.6.0 for Spring, FastAPI `/docs` |
@@ -161,7 +165,7 @@ Read this overview and your service README before implementing. There is current
 ### Implementation handoff
 
 1. Farouk implements Eureka, the gateway, Git-backed Config Server and Compose infrastructure with all seven isolated databases.
-2. The team creates shared MS1, and the owners of MS2–MS6 create their Java 17 / Spring Boot 3.3.x Maven projects using the exact folder/service names, ports and databases above.
+2. The team creates shared MS1 in NestJS, and the owners of MS2–MS6 create their Java 17 / Spring Boot 3.3.x Maven projects using the exact folder/service names, ports and databases above.
 3. Mahdi initializes MS7 in FastAPI with Uvicorn, OpenAPI and Eureka registration; every member contributes to shared MS1.
 4. Ryma initializes Angular under `Frontend/web`, with feature modules aligned to the seven domains.
 5. Owners document and verify their service before adding later-session business logic.
