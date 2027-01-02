@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SolarProductionRecorded v1",
+  "description": "Published by MS3 on exchange wattwise.events, routing key solar.production-recorded, each time the production of one day is recorded. Consumer: MS5. One installation has at most one record per day, but a household can have several installations.",
+  "type": "object",
+  "required": ["eventId", "eventType", "version", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "const": "SolarProductionRecorded" },
+    "version": { "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "source": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "required": ["householdId", "installationId", "recordId", "recordDate", "producedKWh", "selfConsumedKWh", "exportedKWh"],
+      "properties": {
+        "householdId": { "type": "integer" },
+        "installationId": { "type": "integer" },
+        "recordId": { "type": "integer" },
+        "recordDate": { "type": "string", "format": "date" },
+        "producedKWh": { "type": "number", "minimum": 0 },
+        "selfConsumedKWh": { "type": "number", "minimum": 0 },
+        "exportedKWh": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "0d5c5a0e-8f0b-4a53-9c43-6c1f6a0d2b77",
+      "eventType": "SolarProductionRecorded",
+      "version": 1,
+      "occurredAt": "2026-12-01T18:00:00Z",
+      "source": "ms3-solar-service",
+      "payload": {
+        "householdId": 12, "installationId": 1, "recordId": 1, "recordDate": "2026-12-01",
+        "producedKWh": 20, "selfConsumedKWh": 12, "exportedKWh": 8
+      }
+    }
+  ]
+}
