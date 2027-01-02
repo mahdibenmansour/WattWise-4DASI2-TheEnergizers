@@ -2,6 +2,14 @@
 # Each service owner adds a file named <spring.application.name>.yml next to this one.
 wattwise:
   solar:
-    # Fallback rate (TND/kWh) used only when MS2 GET /tariffs/current is unavailable
-    # and no previous snapshot exists. To be confirmed with MS2.
+    # STEG's price depends on the monthly consumption: savings use the price of the tier of this consumption
+    reference-monthly-kwh: 200
+    # Rate (TND/kWh) used only when MS2 is unavailable and never answered before
     default-tariff-tnd: 0.176
+
+# application.yml shares only health,info: MS3 also publishes its metrics
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

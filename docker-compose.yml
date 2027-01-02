@@ -139,14 +139,20 @@ services:
   ms3-solar-service:
     build: ./Backend/ms3-solar-service
     environment:
-      SPRING_PROFILES_ACTIVE: db
+      # Accepts the demo households 1 (MS1) and 12 (MS2). Remove it once MS1 publishes HouseholdCreated.
+      DEMO_DATA: "true"
       EUREKA_URL: http://discovery-service:8761/eureka
       CONFIG_SERVER_URL: http://config-server:8888
+      RABBITMQ_HOST: rabbitmq
       DB_URL: jdbc:postgresql://postgres:5432/solar_db
       DB_USER: wattwise
       DB_PASSWORD: wattwise
     ports: ["8083:8083"]
-    depends_on: [postgres, discovery-service, config-server]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_started}
+      discovery-service: {condition: service_started}
+      config-server: {condition: service_started}
     mem_limit: 512m
 
   # TODO (owners): add ms4-challenge-service (8084), ms5-optimization-service (8085),
