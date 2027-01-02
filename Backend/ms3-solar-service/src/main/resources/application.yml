@@ -4,43 +4,6 @@ spring:
   # Settings come from the Config Server when it is running; the service still starts without it.
   config:
     import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
-  # Session 4: no database container yet, so the datasource is switched off by default.
-  # Run with the "db" profile once PostgreSQL solar_db is available.
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
-
-server:
-  port: 8083
-
-eureka:
-  client:
-    enabled: ${EUREKA_ENABLED:true}
-    service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
-  instance:
-    prefer-ip-address: true
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-
-springdoc:
-  api-docs:
-    path: /api-docs
-  swagger-ui:
-    path: /swagger-ui.html
-
----
-spring:
-  config:
-    activate:
-      on-profile: db
-  autoconfigure:
-    exclude: []
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/solar_db}
     username: ${DB_USER:wattwise}
@@ -49,3 +12,96 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # The outbox relay waits for the broker's confirmation before marking an event as sent
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        auto-startup: ${wattwise.messaging.enabled}
+        # 3 attempts, then the dead-letter queue
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 1000
+            read-timeout: 3000
+
+# After 3 failures in the last 5 calls to MS2, stop calling it for 20 s
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 60
+        wait-duration-in-open-state: 20s
+        permitted-number-of-calls-in-half-open-state: 1
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 4s
+
+server:
+  port: 8083
+
+wattwise:
+  # MESSAGING_ENABLED=false runs MS3 without RabbitMQ: events wait in the outbox table
+  messaging:
+    enabled: ${MESSAGING_ENABLED:true}
+  demo-data: ${DEMO_DATA:false}
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Send the /actuator/health status to Eureka
+    healthcheck:
+      enabled: true
+  instance:
+    prefer-ip-address: true
+    # The link on the Eureka dashboard opens Swagger
+    status-page-url-path: /swagger-ui/index.html
+    metadata-map:
+      prometheus-scrape: "true"
+      prometheus-path: /actuator/prometheus
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  health:
+    # RabbitMQ down does not stop MS3 (events wait in the outbox), so it must not make MS3 DOWN
+    rabbit:
+      enabled: false
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: ms3-solar-service
+    version: 1.0.0
+    description: Solar installations, production, balance and savings
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
